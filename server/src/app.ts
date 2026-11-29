@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import type { Config } from './config.ts';
+import type { Db } from './db.ts';
 import { csrfGuard, securityHeaders } from './http/security.ts';
 
-// Minimal db shape; Task 2 replaces it with the real node:sqlite Db.
-export type AppDeps = { config: Config; db: { prepare(sql: string): { get(): unknown } } };
+export type AppDeps = { config: Config; db: Db };
 
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -19,7 +19,8 @@ export function createApp({ db }: AppDeps): Express {
     try {
       db.prepare('SELECT 1').get();
       res.json({ ok: true });
-    } catch {
+    } catch (e) {
+      console.error('healthz:', e instanceof Error ? e.message : e);
       res.status(500).json({ ok: false });
     }
   });

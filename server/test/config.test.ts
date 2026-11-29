@@ -24,3 +24,8 @@ test('overrides', () => {
 test('invalid or empty PORT throws', () => {
   for (const v of ['', 'abc', '70000']) assert.throws(() => loadConfig({ ...base, PORT: v }), /PORT/);
 });
+test('boolean flags: false values ok, typo throws', () => {
+  for (const v of ['false', '0', 'no', '']) assert.equal(loadConfig({ ...base, READ_ONLY: v }).readOnly, false);
+  assert.throws(() => loadConfig({ ...base, READ_ONLY: 'ture' }), /READ_ONLY/);
+  assert.throws(() => loadConfig({ ...base, BOL_DEMO: 'maybe' }), /BOL_DEMO/);
+});

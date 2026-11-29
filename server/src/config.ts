@@ -10,7 +10,13 @@ export type Config = {
   chromiumPath?: string;
 };
 
-const flag = (v?: string) => ['true', '1', 'yes'].includes((v ?? '').trim().toLowerCase());
+// A typo must not silently disable READ_ONLY.
+function flag(env: NodeJS.ProcessEnv, name: string): boolean {
+  const v = (env[name] ?? '').trim().toLowerCase();
+  if (['true', '1', 'yes'].includes(v)) return true;
+  if (['', 'false', '0', 'no'].includes(v)) return false;
+  throw new Error(`Invalid ${name}: use true/1/yes or false/0/no`);
+}
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const v = env[name];
@@ -24,8 +30,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   return {
     bolClientId: required(env, 'BOL_CLIENT_ID'),
     bolClientSecret: required(env, 'BOL_CLIENT_SECRET'),
-    readOnly: flag(env.READ_ONLY),
-    bolDemo: flag(env.BOL_DEMO),
+    readOnly: flag(env, 'READ_ONLY'),
+    bolDemo: flag(env, 'BOL_DEMO'),
     tz: env.TZ || 'Europe/Amsterdam',
     dataDir: env.DATA_DIR || '/data',
     invoicesDir: env.INVOICES_DIR || '/invoices',
