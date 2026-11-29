@@ -1,0 +1,18 @@
+services:
+  bolwerken:
+    image: ghcr.io/x3n0n10/bolwerken:latest
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./data:/data # chown 1000:1000
+      - ./invoices:/invoices
+    # No ports: reach it through Pangolin only.
+    networks:
+      - pangolin
+
+networks:
+  pangolin:
+    external: true # the network your Pangolin (newt) container is on
