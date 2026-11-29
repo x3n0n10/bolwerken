@@ -17,8 +17,8 @@ const delayMs = (i: number) => Math.min(2 ** (i + 1), 30) * 1000; // 2,4,8,16,30
 const running = new Map<number, Promise<void>>(); // one poller per invoice
 export const settled = async (): Promise<void> => { await Promise.all(running.values()); };
 
-// shortcut: a bol outage during polling just leaves the row 'processing'; virus-detected requests
-// are not mapped (bol reports those as a failed process anyway)
+// shortcut: a bol outage during polling just leaves the row 'processing'; the virus-detected status
+// from the invoice-requests list is not mapped, the bol dashboard shows it
 async function pollOnce(deps: UploadDeps, invoiceId: number): Promise<boolean> {
   const stamp = () => new Date((deps.now ?? Date.now)()).toISOString();
   let pending = false;
@@ -51,15 +51,32 @@ export function refreshPolling(deps: UploadDeps, invoiceId: number): void {
   running.set(invoiceId, p);
 }
 
+// One immediate poll (fresh statuses for the caller), then the background poller if rows remain.
+export async function refreshUploads(deps: UploadDeps, invoiceId: number): Promise<void> {
+  await pollOnce(deps, invoiceId);
+  refreshPolling(deps, invoiceId);
+}
+
+const uploading = new Map<number, Promise<number>>(); // a double-click must not upload a shipment twice
+
 // Uploads every shipment of the invoice that has no success/processing row; returns the invoice id.
 export async function startUpload(deps: UploadDeps, invoiceNumber: string): Promise<number> {
   if (deps.config.readOnly) throw new ReadOnlyError();
   const inv = findInvoiceByNumber(deps.db, invoiceNumber);
   if (!inv) throw new InvoiceNotFoundError();
-  const rows = listUploads(deps.db, inv.id);
+  let p = uploading.get(inv.id);
+  if (!p) {
+    p = upload(deps, inv.id, invoiceNumber).finally(() => uploading.delete(inv.id));
+    uploading.set(inv.id, p);
+  }
+  return p;
+}
+
+async function upload(deps: UploadDeps, invoiceId: number, invoiceNumber: string): Promise<number> {
+  const rows = listUploads(deps.db, invoiceId);
   if (!rows.length) throw new NoShipmentsError();
   const todo = rows.filter((r) => r.status !== 'success' && r.status !== 'processing');
-  if (!todo.length) return inv.id;
+  if (!todo.length) { refreshPolling(deps, invoiceId); return invoiceId; } // e.g. after a restart
   const pdf = new Uint8Array(await readInvoicePdf(deps, invoiceNumber, MAX_PDF));
   try {
     // sequential: bol rate-limits; a ReadOnlyError aborts the rest
@@ -68,9 +85,9 @@ export async function startUpload(deps: UploadDeps, invoiceNumber: string): Prom
       upsertUpload(deps.db, { ...row, status: 'processing', process_id, updated_at: new Date((deps.now ?? Date.now)()).toISOString() });
     }
   } finally {
-    refreshPolling(deps, inv.id);
+    refreshPolling(deps, invoiceId);
   }
-  return inv.id;
+  return invoiceId;
 }
 
 export const resumePolling = (deps: UploadDeps): void => {

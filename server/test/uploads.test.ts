@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
@@ -109,6 +109,41 @@ test('resumePolling picks up a processing row from a previous run', async () => 
   await settled();
   assert.deepEqual(statuses(t.db, t.id), ['success']);
   assert.deepEqual(t.uploaded, []);
+});
+
+test('concurrent starts upload each shipment once', async () => {
+  const t = setup();
+  const [a, b] = await Promise.all([startUpload(t.deps, NUMBER), startUpload(t.deps, NUMBER)]);
+  await settled();
+  assert.equal(a, b);
+  assert.deepEqual(t.uploaded, ['S1', 'S2']);
+});
+
+test('processing rows are not re-uploaded, but polling resumes', async () => {
+  const t = setup({ shipments: ['S1'] });
+  upsertUpload(t.db, { invoice_id: t.id, shipment_id: 'S1', status: 'processing', process_id: 'P-1', updated_at: 'x' });
+  await startUpload(t.deps, NUMBER);
+  await settled();
+  assert.deepEqual(t.uploaded, []);
+  assert.deepEqual(statuses(t.db, t.id), ['success']);
+});
+
+test('missing PDF -> InvoiceNotFoundError (404 via handler)', async () => {
+  const t = setup();
+  unlinkSync(join(t.config.invoicesDir, invoiceFileName(NUMBER)));
+  await assert.rejects(startUpload(t.deps, NUMBER), InvoiceNotFoundError);
+  assert.deepEqual(t.uploaded, []);
+});
+
+test('refresh polls once immediately: response shows fresh status', async () => {
+  const t = setup({ shipments: ['S1'] });
+  upsertUpload(t.db, { invoice_id: t.id, shipment_id: 'S1', status: 'processing', process_id: 'P-1', updated_at: 'x' });
+  const { s, post } = server(t);
+  try {
+    const r = await post(url + '/refresh');
+    assert.equal(r.status, 202);
+    assert.deepEqual((await r.json() as { uploads: { status: string }[] }).uploads.map((u) => u.status), ['success']);
+  } finally { s.close(); }
 });
 
 function server(t: ReturnType<typeof setup>) {

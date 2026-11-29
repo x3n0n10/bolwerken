@@ -35,7 +35,7 @@ export const invoiceFileName = (invoiceNumber: string): string => `${invoiceNumb
 // Stats first so an oversized PDF (maxBytes) is rejected without being read.
 export async function readInvoicePdf({ config }: { config: Config }, invoiceNumber: string, maxBytes = Infinity): Promise<Buffer> {
   const path = join(config.invoicesDir, invoiceFileName(invoiceNumber));
-  const st = await stat(path).catch(() => null);
+  const st = await stat(path).catch((e) => { if (e?.code === 'ENOENT') return null; throw e; });
   if (!st) throw new InvoiceNotFoundError();
   if (st.size > maxBytes) throw new PdfTooLargeError();
   return readFile(path);
