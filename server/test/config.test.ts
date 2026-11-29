@@ -28,4 +28,7 @@ test('boolean flags: false values ok, typo throws', () => {
   for (const v of ['false', '0', 'no', '']) assert.equal(loadConfig({ ...base, READ_ONLY: v }).readOnly, false);
   assert.throws(() => loadConfig({ ...base, READ_ONLY: 'ture' }), /READ_ONLY/);
   assert.throws(() => loadConfig({ ...base, BOL_DEMO: 'maybe' }), /BOL_DEMO/);
+  assert.equal(loadConfig(base).chromiumNoSandbox, false);
+  assert.equal(loadConfig({ ...base, CHROMIUM_NO_SANDBOX: '1' }).chromiumNoSandbox, true);
+  assert.throws(() => loadConfig({ ...base, CHROMIUM_NO_SANDBOX: 'ture' }), /CHROMIUM_NO_SANDBOX/);
 });

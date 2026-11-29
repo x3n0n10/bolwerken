@@ -8,6 +8,7 @@ export type Config = {
   invoicesDir: string;
   port: number;
   chromiumPath?: string;
+  chromiumNoSandbox: boolean;
 };
 
 // A typo must not silently disable READ_ONLY.
@@ -37,5 +38,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     invoicesDir: env.INVOICES_DIR || '/invoices',
     port,
     chromiumPath: env.CHROMIUM_PATH || undefined,
+    chromiumNoSandbox: flag(env, 'CHROMIUM_NO_SANDBOX'),
   };
 }
