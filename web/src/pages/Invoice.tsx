@@ -8,24 +8,6 @@ import { useLoad } from '../useLoad.ts';
 const STATUS: Record<string, string> = { none: 'Niet geüpload', processing: 'Bezig…', success: 'Geüpload', failed: 'Mislukt' };
 const MAX_POLLS = 60; // 5 minutes, matches the server's give-up
 
-const open = (url: string) => window.open(url, '_blank');
-
-// Desktop: print the already-fetched PDF through a hidden iframe; touch devices (or any failure): open it in a tab.
-function print(pdf: Blob) {
-  const url = URL.createObjectURL(pdf);
-  const done = () => setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  if (matchMedia('(pointer: coarse)').matches) { open(url); done(); return; }
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  f.onload = () => {
-    try { f.contentWindow!.print(); } catch { open(url); }
-    setTimeout(() => f.remove(), 60_000);
-  };
-  f.src = url;
-  document.body.appendChild(f);
-  done();
-}
-
 export default function Invoice() {
   const { number = '' } = useParams();
   const { readOnly } = useConfig();
@@ -41,7 +23,7 @@ export default function Invoice() {
     return () => clearInterval(t);
   }, [processing]);
 
-  if (inv.error) return <p role="alert" className="text-red-700">{inv.error}</p>;
+  if (!inv.data && inv.error) return <p role="alert" className="text-red-700">{inv.error}</p>;
   if (!inv.data) return <p className="text-slate-600">Laden…</p>;
 
   const uploads = inv.data.uploads;
@@ -56,10 +38,12 @@ export default function Invoice() {
       <h1 className="text-xl font-semibold">Factuur {inv.data.invoice_number}</h1>
       <div className="flex flex-wrap gap-2">
         <a className="btn-primary" href={invoicePdfUrl(number, true)}>Downloaden</a>
-        <button className="btn-secondary" disabled={!pdf.data} onClick={() => print(pdf.data!)}>Afdrukken</button>
+        {/* the browser's PDF viewer prints; a hidden iframe prints blank or fails silently */}
+        <button className="btn-secondary" onClick={() => window.open(invoicePdfUrl(number), '_blank')}>Afdrukken</button>
         {!allDone && <button className="btn-secondary" disabled={busy || readOnly} onClick={() => run(upload)}>Uploaden naar bol</button>}
       </div>
       {readOnly && <p className="text-sm text-slate-600">Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</p>}
+      {inv.error && <p className="text-sm text-slate-600">Kon status niet verversen.</p>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {uploads.length > 0 && (
         <section className="card">

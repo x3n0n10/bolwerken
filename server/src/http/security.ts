@@ -1,10 +1,14 @@
 import type { Request, RequestHandler } from 'express';
 
-const CSP = "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; " +
+const CSP = "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; " +
   "style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'self'";
 
-export const securityHeaders: RequestHandler = (_req, res, next) => {
-  res.set({ 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' });
+// The page CSP is skipped for the PDF route: it can break the browser's PDF viewer.
+const isPdf = (path: string) => /^\/api\/invoices\/[^/]+\/pdf$/.test(path);
+
+export const securityHeaders: RequestHandler = (req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (!(req.method === 'GET' && isPdf(req.path))) res.set('Content-Security-Policy', CSP);
   next();
 };
 

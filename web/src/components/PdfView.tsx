@@ -8,9 +8,9 @@ export default function PdfView({ data }: { data: Blob }) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   useEffect(() => {
     let dead = false;
-    setState('loading');
     const host = box.current!;
-    host.replaceChildren();
+    const old = [...host.children]; // kept until the new first page is ready: no flicker or scroll jump
+    if (!old.length) setState('loading');
     const task = data.arrayBuffer().then((buf) => getDocument({ data: new Uint8Array(buf) }));
     task.then(async (t) => {
       const doc = await t.promise;
@@ -26,8 +26,8 @@ export default function PdfView({ data }: { data: Blob }) {
         canvas.className = 'mb-3 w-full rounded border border-slate-200 bg-white shadow-sm';
         await page.render({ canvas, viewport }).promise;
         if (dead) return;
+        if (n === 1) { old.forEach((c) => c.remove()); setState('ready'); }
         host.appendChild(canvas);
-        if (n === 1) setState('ready');
       }
     }).catch(() => { if (!dead) setState('error'); });
     return () => { dead = true; task.then((t) => t.destroy()).catch(() => {}); };

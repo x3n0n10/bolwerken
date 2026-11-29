@@ -193,6 +193,8 @@ test('stored PDF is byte-identical on re-download; download flag sets attachment
   const { invoiceNumber } = await (await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).json();
   const onDisk = readFileSync(join(t.config.invoicesDir, `${invoiceNumber}.pdf`));
   const a = await fetch(`${t.base}/api/invoices/${invoiceNumber}/pdf`);
+  assert.equal(a.headers.get('content-security-policy'), null);
+  assert.equal(a.headers.get('x-content-type-options'), 'nosniff');
   assert.match(a.headers.get('content-disposition')!, /^inline; filename="[\w-]+\.pdf"$/);
   assert.ok(Buffer.from(await a.arrayBuffer()).equals(onDisk));
   const b = await fetch(`${t.base}/api/invoices/${invoiceNumber}/pdf?download=1`);

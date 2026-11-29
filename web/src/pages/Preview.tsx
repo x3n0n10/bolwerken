@@ -14,7 +14,8 @@ export default function Preview() {
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(!snapshotId);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // confirm request in flight
+  const [pending, setPending] = useState(true); // debounce or preview request in flight
   const cents = parseEuro(text);
 
   const fail = (e: unknown) => {
@@ -23,16 +24,15 @@ export default function Preview() {
   };
 
   useEffect(() => {
-    if (!snapshotId || cents === undefined) return;
+    if (!snapshotId || cents === undefined) { setPending(false); return; }
     const ac = new AbortController();
+    setPending(true);
     const t = setTimeout(() => {
-      setBusy(true);
       preview(snapshotId, cents, ac.signal)
-        .then((b) => { setPdf(b); setError(''); })
-        .catch((e) => { if (!ac.signal.aborted) fail(e); })
-        .finally(() => { if (!ac.signal.aborted) setBusy(false); });
+        .then((b) => { setPdf(b); setError(''); setPending(false); })
+        .catch((e) => { if (!ac.signal.aborted) { setPdf(null); fail(e); setPending(false); } });
     }, 400);
-    return () => { ac.abort(); clearTimeout(t); setBusy(false); };
+    return () => { ac.abort(); clearTimeout(t); }; // the next run sets pending again
   }, [snapshotId, cents]);
 
   if (expired) return (
@@ -60,8 +60,8 @@ export default function Preview() {
       )}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="flex gap-2">
-        <button className="btn-secondary" onClick={() => nav(-1)}>Terug</button>
-        <button className="btn-primary" disabled={busy || bad || !pdf} onClick={confirmNow}>Bevestigen</button>
+        <button className="btn-secondary" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}`)}>Terug</button>
+        <button className="btn-primary" disabled={busy || pending || bad || !pdf} onClick={confirmNow}>Bevestigen</button>
       </div>
       {pdf && <PdfView data={pdf} />}
       {!pdf && !error && <p role="status" className="text-slate-600">Voorbeeld maken…</p>}
