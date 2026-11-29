@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Services } from './app.ts';
+import type { AssetCache } from './assets.ts';
 import { invoiceableItems } from './bol/api.ts';
 import type { Snapshot } from './bol/types.ts';
 import type { Config } from './config.ts';
@@ -44,9 +45,10 @@ export async function readInvoicePdf({ config }: { config: Config }, invoiceNumb
 // The manual value only counts when bol gave no shipping cost.
 const effectiveShipping = (s: Snapshot, manual: Cents | null): Cents | null => s.shippingCost ?? manual;
 
-function renderPdf(deps: InvoiceDeps, settings: Settings, snapshot: Snapshot, invoiceNumber: string, shippingCost: Cents | null, now: Date, preview: boolean) {
+// `assets` overrides the cached font/logo, e.g. for unsaved settings in the sample preview.
+export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, shippingCost: Cents | null, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
   return deps.renderer.renderPdf(renderInvoiceHtml({
-    snapshot, settings, ...deps.assets.get(),
+    snapshot, settings, ...deps.assets.get(), ...assets,
     invoiceNumber, invoiceDate: now, tz: deps.config.tz, shippingCost, preview,
   }));
 }

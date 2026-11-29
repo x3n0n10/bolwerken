@@ -44,6 +44,9 @@ export const validateFormat = (format: string): string | null => {
   return 'error' in t ? t.error : null;
 };
 
+export const validateNext = (n: unknown): string | null =>
+  Number.isSafeInteger(n) && (n as number) >= 1 ? null : 'Het volgende nummer moet een geheel getal vanaf 1 zijn.';
+
 export function formatInvoiceNumber(format: string, n: number, date: Date, tz: string): string {
   const y = String(yearOf(date, tz));
   return tokensOrThrow(format).map((t) =>

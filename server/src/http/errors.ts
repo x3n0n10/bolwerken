@@ -15,7 +15,8 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof AlreadyInvoicedError) return send(409, 'Deze bestelling heeft al een factuur', { invoiceNumber: e.invoiceNumber });
   if (e instanceof NothingToInvoiceError) return send(422, 'Er is nog niets verzonden om te factureren');
   if (e instanceof SettingsIncompleteError) return send(422, 'Vul eerst je bedrijfsgegevens in (naam, adres, KVK, BTW) bij Instellingen');
-  if (e?.type === 'entity.parse.failed' || e?.type === 'entity.too.large') return send(400, 'Ongeldig verzoek');
+  if (e?.type === 'entity.too.large') return send(413, 'Het bestand of verzoek is te groot');
+  if (e?.type === 'entity.parse.failed') return send(400, 'Ongeldig verzoek');
   console.error('api error:', e instanceof Error ? e.message : String(e));
   send(500, 'Er ging iets mis');
 };

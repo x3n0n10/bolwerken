@@ -88,3 +88,9 @@ test('fontFaceCss: bundled, custom, fallback', () => {
   assert.equal(fontFaceCss(s('custom', 'my.exe'), dir), font('inter'));
   assert.equal(fontFaceCss(s('nope', null), dir), font('inter'));
 });
+
+test('renderer relaunches after the browser crashes', async () => {
+  await (r as any).browser.close();
+  const pdf = await r.renderPdf('<p>Na crash</p>');
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+});

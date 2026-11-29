@@ -3,26 +3,38 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 
 const FOOTER = `<div style="width:100%;font-size:8px;font-family:sans-serif;color:#666;text-align:center">Pagina <span class="pageNumber"></span> van <span class="totalPages"></span></div>`;
 
+type LaunchOpts = Pick<Config, 'chromiumPath' | 'chromiumNoSandbox'>;
+const RENDER_TIMEOUT_MS = 30_000;
+
 export class Renderer {
   private browser: Browser;
-  private constructor(browser: Browser) { this.browser = browser; }
+  private opts: LaunchOpts;
+  private relaunching: Promise<Browser> | null = null;
+  private constructor(browser: Browser, opts: LaunchOpts) { this.browser = browser; this.opts = opts; }
 
-  static async launch(opts: Pick<Config, 'chromiumPath' | 'chromiumNoSandbox'>): Promise<Renderer> {
-    const browser = await chromium.launch({
-      executablePath: opts.chromiumPath,
-      args: opts.chromiumNoSandbox ? ['--no-sandbox'] : [],
-    });
-    return new Renderer(browser);
+  private static start = (o: LaunchOpts) => chromium.launch({ executablePath: o.chromiumPath, args: o.chromiumNoSandbox ? ['--no-sandbox'] : [] });
+  static async launch(opts: LaunchOpts): Promise<Renderer> { return new Renderer(await Renderer.start(opts), opts); }
+
+  // A crashed browser is replaced on the next render.
+  private async alive(): Promise<Browser> {
+    if (this.browser.isConnected()) return this.browser;
+    this.relaunching ??= Renderer.start(this.opts).finally(() => { this.relaunching = null; });
+    return (this.browser = await this.relaunching);
   }
 
   // Fresh context per job; JS off and every request aborted (inlined data: URIs only).
   private async withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
-    const ctx = await this.browser.newContext({ javaScriptEnabled: false });
+    const browser = await this.alive();
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    let timer: NodeJS.Timeout | undefined;
     try {
       await ctx.route('**/*', (r) => r.abort());
-      return await fn(await ctx.newPage());
+      const page = await ctx.newPage();
+      return await Promise.race([fn(page),
+        new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('render timeout')), RENDER_TIMEOUT_MS); })]);
     } finally {
-      await ctx.close();
+      clearTimeout(timer);
+      await ctx.close().catch(() => {});
     }
   }
 

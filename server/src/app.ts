@@ -10,13 +10,14 @@ import type { BolApi } from './bol/api.ts';
 import type { ThumbnailCache } from './images.ts';
 import { invoicesRouter } from './routes/invoices.ts';
 import { ordersRouter } from './routes/orders.ts';
+import { settingsRouter } from './routes/settings.ts';
 import { uploadsRouter } from './routes/uploads.ts';
 import type { UploadDeps } from './uploads.ts';
 import type { Renderer } from './render/browser.ts';
 import type { SnapshotStore } from './snapshots.ts';
 
 export type Services = {
-  api: Pick<BolApi, 'getOrder' | 'listInvoiceRequests'> & UploadDeps['api']; renderer: Pick<Renderer, 'renderPdf'>;
+  api: Pick<BolApi, 'getOrder' | 'listInvoiceRequests'> & UploadDeps['api']; renderer: Pick<Renderer, 'renderPdf' | 'rasterize'>;
   thumbs: Pick<ThumbnailCache, 'getMany'>; snapshots: SnapshotStore; assets: AssetCache;
 };
 export type AppDeps = { config: Config; db: Db } & Services;
@@ -41,7 +42,7 @@ export function createApp({ config, db, api, renderer, thumbs, snapshots, assets
 
   app.get('/api/config', (_req, res) => { res.json({ readOnly: config.readOnly, demo: config.bolDemo }); });
 
-  app.use('/api', express.json({ limit: '10kb' }), ordersRouter({ db, api, thumbs, snapshots }), invoicesRouter({ config, db, renderer, assets, snapshots }), uploadsRouter({ config, db, api }));
+  app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets }), ordersRouter({ db, api, thumbs, snapshots }), invoicesRouter({ config, db, renderer, assets, snapshots }), uploadsRouter({ config, db, api }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });
   app.use('/api', apiErrorHandler);
 

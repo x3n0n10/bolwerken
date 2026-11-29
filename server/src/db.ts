@@ -120,6 +120,7 @@ export function listInvoices(db: Db): (InvoiceRow & { uploadStatus: UploadStatus
 }
 
 export function transaction<T>(db: Db, fn: () => T): T {
+  if (db.isTransaction) return fn(); // nested: the outer transaction commits
   db.exec('BEGIN IMMEDIATE');
   try {
     const r = fn();

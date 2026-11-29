@@ -16,5 +16,13 @@ const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecre
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
 resumePolling({ config, db, api });
-createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir) })
+const server = createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir) })
   .listen(config.port, () => console.log(`listening on ${config.port}`));
+
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(sig, () => {
+    server.close();
+    server.closeAllConnections();
+    renderer.close().finally(() => process.exit(0));
+  });
+}

@@ -44,7 +44,7 @@ function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf
   const real = renderer.renderPdf.bind(renderer);
   const snapshots = new SnapshotStore();
   const services = { api, thumbs: { getMany: async () => ({}) }, snapshots, assets: new AssetCache(db, config.dataDir),
-    renderer: { renderPdf: wrapRender ? wrapRender(real) : real } };
+    renderer: { renderPdf: wrapRender ? wrapRender(real) : real, rasterize: renderer.rasterize.bind(renderer) } };
   const server = createApp({ config, db, ...services }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const deps: InvoiceDeps = { config, db, renderer: services.renderer, assets: services.assets, snapshots };
