@@ -27,6 +27,7 @@ function Form({ view }: { view: SettingsView }) {
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<Blob | null>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setS((p) => ({ ...p, [k]: v })); setMsg(null); };
+  const baseNext = useRef(view.next.value); // last value known from the server
   const nextNum = next.trim() === '' ? undefined : Number(next);
 
   const first = useRef(true);
@@ -38,26 +39,27 @@ function Form({ view }: { view: SettingsView }) {
   }, [s.numberFormat, next]);
 
   const { logoFile: _l, customFontFile: _c, ...writable } = s;
-  const body = () => ({ ...writable, ...(nextNum !== undefined && { nextNumber: nextNum }) });
+  const lines = s.extraLines.filter((l) => l.trim());
+  const body = () => ({ ...writable, extraLines: lines, ...(nextNum !== undefined && nextNum !== baseNext.current && { nextNumber: nextNum }) });
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
 
   // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
-  const files = async (action: () => Promise<unknown>, text: string) => {
+  const files = async (action: () => Promise<unknown>, text: string, font = false) => {
     await action();
     const v = await getSettings();
-    setS((p) => ({ ...p, logoFile: v.settings.logoFile, customFontFile: v.settings.customFontFile, font: v.settings.font }));
+    setS((p) => ({ ...p, logoFile: v.settings.logoFile, customFontFile: v.settings.customFontFile, ...(font && { font: v.settings.font }) }));
     setFonts(v.fonts);
     setMsg({ ok: true, text });
   };
 
-  const pick = (upload: (f: File) => Promise<unknown>, text: string) => (e: ChangeEvent<HTMLInputElement>) => {
+  const pick = (upload: (f: File) => Promise<unknown>, text: string, font = false) => (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; e.target.value = '';
-    if (f) run(() => files(() => upload(f), text));
+    if (f) run(() => files(() => upload(f), text, font));
   };
-  const tooManyLines = s.extraLines.length > 6;
+  const tooManyLines = lines.length > 6;
   const save = () => run(async () => {
     const v = await saveSettings(body());
-    setS(v.settings); setNext(String(v.next.value)); setMsg({ ok: true, text: 'Opgeslagen' });
+    setS(v.settings); setNext(String(v.next.value)); baseNext.current = v.next.value; setMsg({ ok: true, text: 'Opgeslagen' });
   });
 
   return (
@@ -94,7 +96,7 @@ function Form({ view }: { view: SettingsView }) {
         </Field>
         <Field label="Eigen lettertype uploaden" hint="TTF, OTF of WOFF2, maximaal 2 MB.">
           <input type="file" accept=".ttf,.otf,.woff2" disabled={busy}
-            onChange={pick(uploadFont, 'Lettertype geüpload')} />
+            onChange={pick(uploadFont, 'Lettertype geüpload', true)} />
         </Field>
       </Section>
 
