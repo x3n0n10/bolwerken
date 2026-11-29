@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BolApi, invoiceableItems, latestShipDate } from '../src/bol/api.ts';
+import type { BolClient } from '../src/bol/client.ts';
+
+const fx = (n: string) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), 'utf8'));
+function fake(routes: Record<string, unknown>) {
+  const calls: { method: string; path: string; init?: any }[] = [];
+  const request = async (method: string, path: string, init?: any) => {
+    calls.push({ method, path, init });
+    const k = `${method} ${path}`;
+    if (!(k in routes)) throw new Error(`unrouted ${k}`);
+    return { status: 200, json: routes[k] };
+  };
+  const client = { request, requestJson: async (...a: Parameters<typeof request>) => (await request(...a)).json } as unknown as BolClient;
+  return { api: new BolApi(client), calls };
+}
+const noShip = { shipments: [] };
+
+test('shipDate uses the configured timezone', async () => {
+  const { api } = fake({ 'GET /retailer/orders/1000001': fx('order-single'),
+    'GET /retailer/shipments': { shipments: [{ shipmentId: 'S1', shipmentDateTime: '2026-11-04T23:30:00Z', shipmentItems: [{ orderItemId: 'OI1' }] }] } });
+  assert.equal((await api.getOrder('1000001')).items[0]!.shipDate, '2026-11-05');
+});
+
+test('single order maps item, customer, shipmentIds', async () => {
+  const { api } = fake({ 'GET /retailer/orders/1000001': fx('order-single'),
+    'GET /retailer/shipments': { shipments: [{ shipmentId: 'S1', shipmentDateTime: '2026-11-02T08:00:00+01:00', shipmentItems: [{ orderItemId: 'OI1' }] }] } });
+  const o = await api.getOrder('1000001');
+  assert.equal(o.items.length, 1);
+  assert.deepEqual(o.items[0], { orderItemId: 'OI1', ean: '8712345678901', title: 'Voorbeeld product', unitPrice: 1299,
+    quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-11-02' });
+  assert.deepEqual(o.customer, { name: 'Jan Jansen', street: 'Voorbeeldstraat 12 A', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' });
+  assert.deepEqual(o.shipmentIds, ['S1']);
+  assert.equal(o.shippingCost, null);
+  assert.equal(o.orderDate, '2026-11-01T10:15:00+01:00');
+});
+
+test('partial order: only shipped items invoiceable, latest ship date', async () => {
+  const { api } = fake({ 'GET /retailer/orders/1000003': fx('order-partial'), 'GET /retailer/shipments': fx('shipments') });
+  const o = await api.getOrder('1000003');
+  const items = invoiceableItems(o);
+  assert.deepEqual(items.map((i) => i.orderItemId), ['OI1', 'OI4']);
+  assert.equal(latestShipDate(items), '2026-11-06');
+  assert.equal(latestShipDate([]), undefined);
+});
+
+test('business order sets company and vatNumber', async () => {
+  const { api } = fake({ 'GET /retailer/orders/1000002': fx('order-business'), 'GET /retailer/shipments': noShip });
+  const c = (await api.getOrder('1000002')).customer;
+  assert.equal(c.company, 'Voorbeeld BV');
+  assert.equal(c.vatNumber, 'NL000000000B01');
+});
+
+test('falls back to shipmentDetails without billingDetails', async () => {
+  const { api } = fake({ 'GET /retailer/orders/1000003': fx('order-partial'), 'GET /retailer/shipments': noShip });
+  const c = (await api.getOrder('1000003')).customer;
+  assert.equal(c.name, 'Anna de Vries');
+  assert.equal(c.city, 'Groningen');
+});
+
+test('invoice requests cached 60s unless refresh', async () => {
+  const { api, calls } = fake({ 'GET /retailer/shipments/invoices/requests': fx('invoice-requests') });
+  const r = await api.listInvoiceRequests();
+  assert.deepEqual(r, [{ orderId: '1000003', shipmentId: 'S1', requestedAt: '2026-11-05T10:00:00+01:00', status: 'OPEN' }]);
+  await api.listInvoiceRequests();
+  assert.equal(calls.length, 1);
+  await api.listInvoiceRequests(true);
+  assert.equal(calls.length, 2);
+});
+
+test('concurrent invoice request calls share one fetch; earliest transition wins', async () => {
+  const { api, calls } = fake({ 'GET /retailer/shipments/invoices/requests': { invoiceRequests: [
+    { shipmentId: 'S1', orderId: 'O', status: 'OPEN', statusTransitions: [
+      { status: 'OPEN', statusDateTime: '2026-11-07T10:00:00+01:00' }, { status: 'X', statusDateTime: '2026-11-05T10:00:00+01:00' }] }] } });
+  const [a, b] = await Promise.all([api.listInvoiceRequests(), api.listInvoiceRequests()]);
+  assert.equal(calls.length, 1);
+  assert.equal(a, b);
+  assert.equal(a[0]!.requestedAt, '2026-11-05T10:00:00+01:00');
+});
+
+test('getPrimaryImageUrl: url or null', async () => {
+  const a = fake({ 'GET /retailer/products/8712345678901/assets': { assets: [{ usage: 'PRIMARY', variants: [{ size: 'medium', url: 'https://example.com/a.jpg' }] }] } });
+  assert.equal(await a.api.getPrimaryImageUrl('8712345678901'), 'https://example.com/a.jpg');
+  assert.deepEqual(a.calls[0].init.query, { usage: 'PRIMARY' });
+  const b = fake({ 'GET /retailer/products/8712345678901/assets': { assets: [] } });
+  assert.equal(await b.api.getPrimaryImageUrl('8712345678901'), null);
+});
+
+test('uploadInvoice sends multipart POST and returns process status id', async () => {
+  const { api, calls } = fake({ 'POST /retailer/shipments/invoices/S1': { processStatusId: 'P9', status: 'PENDING' } });
+  assert.equal(await api.uploadInvoice('S1', Buffer.from('%PDF-x')), 'P9');
+  const body = calls[0].init.body as FormData;
+  assert.ok(body instanceof FormData);
+  assert.equal((body.get('invoice') as File).type, 'application/pdf');
+  assert.equal(calls[0].init.contentType, undefined);
+});
+
+test('getProcessStatus maps statuses', async () => {
+  for (const [s, want] of [['PENDING', 'pending'], ['SUCCESS', 'success'], ['FAILURE', 'failure'], ['TIMEOUT', 'failure']]) {
+    const { api } = fake({ 'GET /shared/process-status/P1': { status: s } });
+    assert.equal(await api.getProcessStatus('P1'), want);
+  }
+});

@@ -1,0 +1,2 @@
+{"invoiceRequests":[
+ {"shipmentId":"S1","orderId":"1000003","status":"OPEN","statusTransitions":[{"status":"OPEN","statusDateTime":"2026-11-05T10:00:00+01:00"}]}]}

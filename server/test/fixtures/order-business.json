@@ -1,0 +1,4 @@
+{"orderId":"1000002","orderPlacedDateTime":"2026-11-02T09:00:00+01:00",
+ "shipmentDetails":{"firstName":"Piet","surname":"Pieters","streetName":"Zakenlaan","houseNumber":"1","zipCode":"5678CD","city":"Utrecht","countryCode":"NL"},
+ "billingDetails":{"company":"Voorbeeld BV","vatNumber":"NL000000000B01","firstName":"Piet","surname":"Pieters","streetName":"Zakenlaan","houseNumber":"1","zipCode":"5678CD","city":"Utrecht","countryCode":"NL"},
+ "orderItems":[{"orderItemId":"OI1","quantity":1,"quantityShipped":1,"quantityCancelled":0,"unitPrice":100.00,"product":{"ean":"8712345678901","title":"Voorbeeld product"}}]}

@@ -43,7 +43,7 @@ test('readOnly allows GET', async () => {
 
 test('empty body gives json null; query and headers are sent', async () => {
   const { client, api } = setup([new Response(null, { status: 202 })]);
-  assert.deepEqual(await client.request('POST', '/x', { query: { q: '1' }, body: '{}', contentType: 'application/json' }), { status: 202, json: null });
+  assert.deepEqual(await client.request('POST', '/retailer/x', { query: { q: '1' }, body: '{}', contentType: 'application/json' }), { status: 202, json: null });
   const c = api()[0]!;
   assert.equal(c.url, 'https://api.bol.com/retailer/x?q=1');
   const h = c.init.headers as Record<string, string>;
@@ -102,10 +102,12 @@ test('error messages contain neither the secret nor "Bearer"', async () => {
   await assert.rejects(client.request('GET', '/x'), (e: Error) => !e.message.includes(SECRET) && !e.message.includes('Bearer'));
 });
 
-test('demo uses /retailer-demo base', async () => {
-  const { client, api } = setup([ok()], { demo: true });
-  await client.request('GET', '/x');
+test('demo rewrites the first path segment to <segment>-demo', async () => {
+  const { client, api } = setup([ok(), ok()], { demo: true });
+  await client.request('GET', '/retailer/x');
+  await client.request('GET', '/shared/process-status/1');
   assert.equal(api()[0]!.url, 'https://api.bol.com/retailer-demo/x');
+  assert.equal(api()[1]!.url, 'https://api.bol.com/shared-demo/process-status/1');
 });
 
 test('POST network error is not resent; GET token POST may retry', async () => {
@@ -127,4 +129,16 @@ test('every fetch carries a timeout signal; ReadOnlyError is a BolError(403)', a
   assert.ok(calls.every((c) => c.init.signal instanceof AbortSignal));
   const ro = setup([], { readOnly: true });
   await assert.rejects(ro.client.request('PUT', '/x'), (e: BolError) => e instanceof BolError && e.status === 403);
+});
+
+test('sends uppercased method to fetch', async () => {
+  const { client, api } = setup([ok()]);
+  await client.request('get', '/x');
+  assert.equal(api()[0].init.method, 'GET');
+});
+
+test('requestJson throws on empty body', async () => {
+  const { client } = setup([new Response(null, { status: 202 }), ok()]);
+  await assert.rejects(client.requestJson('POST', '/retailer/x'), (e: BolError) => e.status === 202 && /leeg/.test(e.message));
+  assert.deepEqual(await client.requestJson('GET', '/retailer/x'), { a: 1 });
 });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeTotals } from '../src/money.ts';
-import { formatEuro, formatDate } from '../src/format.ts';
+import { formatEuro, formatDate, localDate } from '../src/format.ts';
 
 test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', () => {
   assert.deepEqual(computeTotals([{ quantity: 1, unitPrice: 12100 }], null), { total: 12100, vat: 2100, subtotal: 10000 });
@@ -14,4 +14,9 @@ test('formatEuro / formatDate', () => {
   assert.equal(formatEuro(123456), '€\u00a01.234,56');
   assert.equal(formatDate('2026-03-01T12:00:00Z', 'Europe/Amsterdam'), '1-3-2026');
   assert.equal(formatDate(new Date('2026-12-31T23:30:00Z'), 'Europe/Amsterdam'), '1-1-2027');
+});
+
+test('localDate rolls late UTC evening to the next Amsterdam day', () => {
+  assert.equal(localDate('2026-11-04T23:30:00Z', 'Europe/Amsterdam'), '2026-11-05');
+  assert.equal(localDate('2026-11-04T23:30:00Z', 'UTC'), '2026-11-04');
 });

@@ -70,7 +70,8 @@ export class BolClient {
   ): Promise<{ status: number; json: T | null }> {
     const m = method.toUpperCase();
     if (this.#o.readOnly && m !== 'GET') throw new ReadOnlyError();
-    const base = this.#o.demo ? 'https://api.bol.com/retailer-demo' : 'https://api.bol.com/retailer';
+    // demo mode: first path segment becomes <segment>-demo (/retailer, /shared)
+    const url = `https://api.bol.com${this.#o.demo ? path.replace(/^\/([^/?]+)/, '/$1-demo') : path}`;
     const qs = init.query ? `?${new URLSearchParams(init.query)}` : '';
     const idempotent = m === 'GET' || m === 'HEAD';
     let refreshed = false;
@@ -82,7 +83,7 @@ export class BolClient {
         Accept: 'application/vnd.retailer.v10+json',
       };
       if (init.contentType) headers['Content-Type'] = init.contentType;
-      const res = await this.#send(`${base}${path}${qs}`, { method, headers, body: init.body }, idempotent);
+      const res = await this.#send(`${url}${qs}`, { method: m, headers, body: init.body }, idempotent);
       const text = await res.text();
 
       if (res.status === 401 && !refreshed) {
@@ -105,5 +106,11 @@ export class BolClient {
         : res.status === 401 ? 'bol weigert de inloggegevens' : `bol gaf een fout (${res.status})`;
       throw new BolError(res.status, extra ? `${msg}: ${extra}` : msg);
     }
+  }
+
+  async requestJson<T>(method: string, path: string, init?: Parameters<BolClient['request']>[2]): Promise<T> {
+    const { status, json } = await this.request<T>(method, path, init);
+    if (json === null) throw new BolError(status, 'Onverwacht leeg antwoord van bol');
+    return json;
   }
 }
