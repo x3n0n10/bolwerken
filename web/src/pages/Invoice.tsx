@@ -3,9 +3,9 @@ import { useParams } from 'react-router-dom';
 import { errorText, getInvoice, getInvoicePdf, invoicePdfUrl, refreshUpload, upload } from '../api.ts';
 import PdfView from '../components/PdfView.tsx';
 import { useConfig } from '../tz.ts';
+import { uploadStatus } from '../uploadStatus.ts';
 import { useLoad } from '../useLoad.ts';
 
-const STATUS: Record<string, string> = { none: 'Niet geüpload', processing: 'Bezig…', success: 'Geüpload', failed: 'Mislukt' };
 const MAX_POLLS = 60; // 5 minutes, matches the server's give-up
 
 export default function Invoice() {
@@ -48,7 +48,7 @@ export default function Invoice() {
       {uploads.length > 0 && (
         <section className="card">
           <ul className="space-y-1">
-            {uploads.map((u) => <li key={u.shipment_id} className="flex justify-between gap-2"><span className="break-all">Zending {u.shipment_id}</span><span>{STATUS[u.status] ?? u.status}</span></li>)}
+            {uploads.map((u) => <li key={u.shipment_id} className="flex justify-between gap-2"><span className="break-all">Zending {u.shipment_id}</span><span>{uploadStatus(u.status)[0]}</span></li>)}
           </ul>
           <button className="btn-secondary mt-3" disabled={busy || readOnly} onClick={() => run(refreshUpload)}>Status opnieuw controleren</button>
         </section>

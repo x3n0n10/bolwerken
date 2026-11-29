@@ -7,9 +7,8 @@ import Home from './pages/Home.tsx';
 import Order from './pages/Order.tsx';
 const Preview = lazy(() => import('./pages/Preview.tsx')); // keeps pdfjs out of the entry bundle
 const Invoice = lazy(() => import('./pages/Invoice.tsx'));
-
-// History and Settings arrive in later tasks.
-const Soon = () => <p className="text-slate-600">Deze pagina komt binnenkort.</p>;
+const History = lazy(() => import('./pages/History.tsx'));
+const Settings = lazy(() => import('./pages/Settings.tsx'));
 
 export default function App() {
   const cfg = useLoad(() => getConfig(), []);
@@ -29,8 +28,8 @@ export default function App() {
           <Route path="/bestelling/:orderId" element={<Order />} />
           <Route path="/bestelling/:orderId/voorbeeld" element={<Preview />} />
           <Route path="/factuur/:number" element={<Invoice />} />
-          <Route path="/historie" element={<Soon />} />
-          <Route path="/instellingen" element={<Soon />} />
+          <Route path="/historie" element={<History />} />
+          <Route path="/instellingen" element={<Settings />} />
           <Route path="*" element={<p>Pagina niet gevonden.</p>} />
         </Routes></Suspense></ConfigContext.Provider>}
       </main>

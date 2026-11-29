@@ -55,5 +55,6 @@ export const numberExample = (format: string, next?: number) =>
 const file = <T>(path: string, f: File) => json<T>(path, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
 export const uploadLogo = (f: File) => file<{ ok: true }>('/settings/logo', f);
 export const uploadFont = (f: File) => file<{ ok: true }>('/settings/font', f);
+export const deleteLogo = () => json<{ ok: true }>('/settings/logo', { method: 'DELETE' });
 export const samplePreview = async (settings: Partial<Settings> & { nextNumber?: number }): Promise<Blob> =>
   (await send('/settings/sample-preview', post(settings))).blob();

@@ -13,6 +13,8 @@ export type Settings = {
   signatureName: string; footerText: string; numberFormat: string;
 };
 
+export const TEXT_KEYS = ['companyName', 'street', 'postalCode', 'city', 'kvk', 'btw', 'iban', 'email',
+  'headerText', 'paymentLine', 'thankYouText', 'closingText', 'signatureName', 'footerText'] as const;
 export type UploadStatus = 'none' | 'processing' | 'success' | 'failed';
 export type InvoiceRow = {
   id: number; invoice_number: string; order_number: string;

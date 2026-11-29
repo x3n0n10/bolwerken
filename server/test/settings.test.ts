@@ -77,10 +77,14 @@ test('PUT: valid change saved and counter set; GET reflects it', async () => {
 
 test('number-example', async () => {
   const t = setup();
-  const q = (f: string, n = '') => fetch(`${t.base}/api/settings/number-example?format=${encodeURIComponent(f)}${n && `&next=${n}`}`).then((r) => r.json());
-  assert.deepEqual(await q('X{NUMBER:2}', '7'), { formatted: 'X07' });
-  assert.match((await q('nope')).error, /NUMBER/);
-  assert.ok((await q('X{NUMBER:2}', 'abc')).error);
+  const q = (f: string, n = '') => fetch(`${t.base}/api/settings/number-example?format=${encodeURIComponent(f)}${n && `&next=${n}`}`).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+  assert.deepEqual(await q('X{NUMBER:2}', '7'), { status: 200, formatted: 'X07' });
+  const bad = await q('nope');
+  assert.equal(bad.status, 400);
+  assert.match(bad.error, /NUMBER/);
+  const badNext = await q('X{NUMBER:2}', 'abc');
+  assert.equal(badNext.status, 400);
+  assert.ok(badNext.error);
   t.close();
 });
 

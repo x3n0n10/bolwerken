@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import express, { Router } from 'express';
 import type { Services } from '../app.ts';
 import type { Config } from '../config.ts';
-import { getSettings, saveSettings, transaction, type Db, type Settings } from '../db.ts';
+import { getSettings, saveSettings, TEXT_KEYS, transaction, type Db, type Settings } from '../db.ts';
 import { renderPdf } from '../invoices.ts';
 import { counterScope, formatInvoiceNumber, peekNextNumber, setNextValue, validateFormat, validateNext, wouldCollide } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
@@ -12,8 +12,6 @@ import { sampleSnapshot } from '../sampleSnapshot.ts';
 
 const MAX_TEXT = 500;
 const text = (v: unknown) => typeof v === 'string' && v.trim().length <= MAX_TEXT ? v.trim() : undefined;
-const TEXT_KEYS = ['companyName', 'street', 'postalCode', 'city', 'kvk', 'btw', 'iban', 'email',
-  'headerText', 'paymentLine', 'thankYouText', 'closingText', 'signatureName', 'footerText'] as const;
 type Patch = { patch: Partial<Settings>; nextNumber?: number };
 
 // The only client-writable keys (logoFile/customFontFile are set by the upload routes); each returns the clean value or undefined = invalid.
@@ -92,7 +90,8 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const now = new Date();
     const next = req.query.next === undefined ? undefined : Number(req.query.next);
     const error = validateFormat(format) ?? (next === undefined ? null : validateNext(next));
-    res.json(error ? { error } : { formatted: formatInvoiceNumber(format, next ?? peekNextNumber(db, format, now, config.tz).value, now, config.tz) });
+    if (error) return bad(res, error);
+    res.json({ formatted: formatInvoiceNumber(format, next ?? peekNextNumber(db, format, now, config.tz).value, now, config.tz) });
   });
 
   r.post('/settings/logo', raw(1024 * 1024), async (req, res) => {
