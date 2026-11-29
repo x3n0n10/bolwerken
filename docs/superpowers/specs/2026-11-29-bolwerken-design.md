@@ -1,0 +1,300 @@
+# bolwerken — design
+
+Date: 2026-11-29
+Status: draft, awaiting approval
+
+## Intent
+
+A small retailer sells on the bol.com partner platform. Buyers sometimes ask
+for an invoice. Today the owner (the only user, "the user" below) does this by
+hand: look the order up in the seller dashboard, fill in an Apple Pages
+template, export a PDF, send it. This app replaces that with a few clicks:
+pick the order, check a preview, confirm, then download / print / upload the
+invoice to bol.
+
+Success: answering an invoice request takes under a minute, from a laptop or a
+phone, and every issued invoice is kept and can be found again.
+
+## Goals
+
+- Show open invoice requests from bol; also allow lookup by bol order number.
+- Show a short order overview, then an exact preview of the invoice.
+- On confirm: assign the next invoice number, render the PDF, save it, record
+  it in the history.
+- After confirm: download the PDF, print it, or upload it to bol for that
+  order's shipment.
+- History of issued invoices (invoice number, order number, customer name,
+  total, date) that loads instantly; re-download any saved PDF.
+- Customizable invoice: logo, font, colours, header text, footer text, company
+  details, invoice-number format.
+- Works well on a phone.
+- Runs as a single self-hosted Docker container.
+
+## Non-goals
+
+- Searching orders by customer name (the bol API only lists orders by date,
+  ~3 months back, heavily rate-limited; not worth it).
+- VAT rates other than 21%, reverse charge, business/foreign VAT cases. All
+  sales are 21% goods to consumers.
+- Emailing invoices from the app. The user replies to the buyer himself, or
+  uploads to bol.
+- Its own login / user management. Authentication is done by the reverse proxy.
+- Multiple shops / multiple bol accounts.
+- Credit notes / correction invoices (may come later; see Open items).
+- A drag-and-drop layout editor. Where elements sit on the page is decided in a
+  later discussion; see Open items.
+
+## Anti-goals (would make it a failure even if it works)
+
+- Two invoices with the same number, or an issued invoice that silently
+  changes afterwards.
+- A preview that differs from the PDF that gets saved or uploaded.
+- Storing order data beyond what is listed under Data below.
+- Leaking the bol API credentials or customer data (logs, third-party
+  requests, exposed ports).
+
+## Constraints
+
+### bol Retailer API (v10)
+
+- Auth: OAuth2 client credentials (client id + secret → short-lived bearer
+  token). Credentials come from environment variables.
+- `GET /retailer/orders/{order-id}`: returns open items plus items shipped or
+  cancelled within the last ~3 months. Rate-limited to roughly 8 requests per
+  minute (check the live limits resource). Older orders are not retrievable.
+- Invoice requests: `GET` list of invoice requests (status, virus-scan result).
+  May only cover business customers; consumer requests may arrive only by
+  email. Verify against the real account. Cache the list for ~1 minute, with a
+  manual refresh button.
+- Invoice upload: `PUT /retailer/shipments/invoices/{shipment-id}`, PDF ≤ 2 MB,
+  shipment must not already have an invoice. Async: returns a process status
+  id; poll it with backoff (e.g. 2 s, 4 s, 8 s … capped at 30 s, give up after
+  ~5 min and show "still processing, check later"). The shipment id is found
+  via the shipments list filtered by order id (confirm the filter in the spec).
+- Product image: "Get product assets" by EAN, `PRIMARY` label = main image.
+- All rate-limited calls must back off on HTTP 429 using the `Retry-After`
+  header and show a clear "bol is busy, retrying" state rather than an error.
+- Exact request/response fields: read the v10 OpenAPI spec while building;
+  note the version in the code. (bol is rolling out v11 for some resources.)
+
+Docs: <https://api.bol.com/retailer/public/Retailer-API/v10/functional/retailer-api/orders-shipments.html>,
+<https://api.bol.com/retailer/public/Retailer-API/v10/functional/retailer-api/customer-invoices.html>,
+<https://api.bol.com/retailer/public/Retailer-API/conventions.html>.
+
+### Dutch invoice rules
+
+An invoice must carry: invoice date, unique sequential invoice number, seller
+name + address, KVK number, BTW number, customer name + address, delivery date,
+quantity and description of goods, price excl. VAT, VAT rate and amount, total.
+Issued invoices must be kept for 7 years, which is why PDFs are stored.
+
+### Hosting
+
+- Single container. Persistent volumes: `/data` (SQLite + uploaded logo/fonts)
+  and `/invoices` (PDFs). The user mounts these.
+- Reached only through Pangolin: the Pangolin client (newt) container shares a
+  Docker network with the app. The app publishes no host ports in the example
+  compose file.
+- The proxy does authentication. The app trusts it and has no login.
+
+## Approaches considered
+
+All three: single container, SQLite, mounted PDF folder. They differ in PDF
+rendering.
+
+- **A. TypeScript (Node) + React, PDF via headless Chromium (Playwright)
+  — chosen.** The invoice is an HTML/CSS template. The on-screen preview is
+  that same HTML; the PDF is Chromium printing it. Preview equals PDF by
+  construction; multi-page tables with repeated headers and page X of Y are
+  native. Same stack as the user's other projects. Cost: ~400 MB image, a few
+  hundred MB RAM while rendering.
+- **B. Python + WeasyPrint.** Lighter image, but preview (browser) and PDF
+  (WeasyPrint) come from different engines; showing the PDF itself as preview
+  is clumsy on phones.
+- **C. Go, PDF drawn in code.** Tiny and fast, but every layout tweak is code.
+
+The user picked A because an exact preview before uploading to bol is the core
+of the flow.
+
+## Design
+
+### Screens (mobile-first, also comfortable on desktop)
+
+1. **Home**
+   - "Open invoice requests" from bol (order number, date, status). Tap one to
+     open the order.
+   - Order-number field. Submitting it opens that order. This is the main path
+     if consumer requests don't appear in the bol list.
+   - Link to History and Settings.
+2. **Order overview**: customer name, delivery address, order date, ship
+   date, items (picture, name, EAN, qty, price), shipping costs if any, total.
+   If an invoice already exists for this order, say so and link to it instead
+   of offering a new one.
+3. **Preview**: the invoice rendered with the number it *will* get (marked as
+   a preview). If bol's data has no shipping cost, a "shipping costs (incl.
+   VAT)" field sits here, empty by default, which updates the preview.
+   Buttons: Back, Confirm.
+4. **Issued invoice**: Download PDF, Print, Upload to bol. Upload shows its
+   progress (bol processes async) and the final status (success / failed /
+   virus-flagged by bol), stored with the invoice so it shows in History.
+   Upload is offered while no upload has succeeded; after a failure it can be
+   retried. bol itself refuses a second invoice for the same shipment.
+5. **History**: list of issued invoices (number, date, order number, customer
+   name, total, bol upload status), newest first, with a filter box over those
+   stored fields. Tap → issued-invoice screen (re-download / print / upload if
+   not yet uploaded).
+6. **Settings**: see Customization.
+
+Print = open the stored PDF and trigger the browser's print. On phones this
+goes through the OS share/print sheet.
+
+### Rendering
+
+- One function `renderInvoiceHtml(snapshot, settings, invoiceNumber, date)`
+  produces the invoice HTML. It is pure: same inputs, same output.
+- **Preview** = that HTML shown in the browser (iframe/shadow root with the
+  print stylesheet applied, paginated view). No Chromium involved, so editing
+  the shipping field updates it instantly.
+- **PDF** = the same HTML printed by headless Chromium. One browser process is
+  launched at startup and kept; each render opens a fresh page/context with
+  JavaScript disabled and all network requests aborted
+  (`javaScriptEnabled: false`, `page.route('**/*', r => r.abort())`). Images
+  and fonts are inlined as data URIs. Page X of Y via the `page.pdf` footer
+  template; table headers repeat via `<thead>`.
+- **Snapshot**: when the order overview loads, the app builds an order snapshot
+  (bol order data + embedded thumbnails) and keeps it in memory under a random
+  id for 30 minutes. Preview and confirm both use that snapshot, so the PDF is
+  exactly what was previewed. If it has expired, the app says so and reloads
+  the order. Snapshots are never written to disk.
+
+### Confirm (the critical step)
+
+1. Refuse if an invoice already exists for this order.
+2. Compute the candidate number from the counter (no write yet).
+3. Render the PDF outside any transaction and write it to a temp file in
+   `/invoices`.
+4. In one short SQLite transaction: check the counter still equals the
+   candidate and the order still has no invoice, increment the counter,
+   insert the history row. Then rename the temp file to
+   `/invoices/<invoice-number>.pdf`.
+5. If step 4's check fails (a concurrent confirm), delete the temp file and
+   start again at step 1. If rendering fails, nothing was written.
+
+Double-clicks and two open tabs end up with one invoice, thanks to the unique
+constraints and the check in step 4. The write lock is only held for
+milliseconds.
+
+### Data (SQLite)
+
+- `invoices`: id, invoice_number (unique), order_number (unique), customer_name,
+  total_incl_vat (cents), issued_at, bol_upload_status, bol_upload_at,
+  bol_process_id. The PDF path is derived from invoice_number.
+- `counters`: scope (unique; the year like `2026` when the format contains a
+  year placeholder, else `global`), next_value.
+- `settings`: key/value for user-edited config only (company details, texts,
+  colour, font, logo path, number format).
+- Thumbnail cache: product images by EAN (product data, not order data), on
+  disk under `/data`, to spare bol's rate limits.
+
+Nothing else from the order is stored. Order details live only in the
+in-memory snapshot (see Rendering).
+
+### Money
+
+- Amounts are integer cents. bol prices include VAT.
+- Per line: line total incl. VAT = unit price × qty. Shipping (if any) is one
+  more line.
+- Total incl. VAT = sum of line totals. VAT = round(total × 21 / 121).
+  Subtotal excl. VAT = total − VAT. Round once on the totals so the invoice
+  always adds up.
+- Must have unit tests: rounding cases, single/multiple items, shipping
+  on/off.
+
+### Invoice content
+
+- Logo; company name, address, KVK number, BTW number; optional extra
+  company lines (e.g. IBAN, email).
+- Customer name + billing address (fall back to shipping address if bol has no
+  separate billing details).
+- Invoice number, invoice date (confirm date), delivery date (bol ship date),
+  bol order number.
+- Item table: small product picture, name, EAN, quantity, unit price incl. VAT,
+  line total. Continues across pages with the table header repeated.
+- Shipping line if any; subtotal excl. VAT; VAT 21%; total incl. VAT.
+- Header text and footer text (free text); page X of Y.
+- Language: Dutch. App UI: Dutch (builder's call; trivial to change).
+- Product pictures come from the thumbnail cache (fetched from bol on a miss),
+  downscaled to thumbnail size and embedded as data URIs, so stored PDFs never
+  depend on remote images and stay under bol's 2 MB limit. If a picture can't
+  be fetched, the cell stays empty; it never blocks the invoice.
+
+### Customization (Settings screen)
+
+- Company: name, address, KVK, BTW, extra lines.
+- Logo upload (PNG/JPEG/SVG, ≤ 1 MB). Every upload is rasterized to PNG on
+  upload, so only one format is ever rendered and no SVG content reaches the
+  template.
+- Font: a small set of bundled fonts, plus optional upload of a TTF/OTF/WOFF2.
+  No fonts from the internet.
+- Accent colour.
+- Header text, footer text.
+- Invoice numbering: one format string. Literal text is the prefix/suffix;
+  placeholders are `{YYYY}`, `{YY}` and `{NUMBER:n}` (zero-padded to n digits).
+  Example: `F{YYYY}-{NUMBER:4}` gives `F2026-0001`. If the format contains a
+  year placeholder, each year has its own counter starting at 1 (so it
+  restarts every January); otherwise one counter runs forever. Plus a "next
+  number" field for the current counter. The screen shows a live example of
+  the next number. Saving a format or next number that could produce a number
+  already in `invoices` is refused. Allowed characters in the result: letters,
+  digits, `-`, `_`, `/` (`/` is replaced by `-` in the filename).
+- Changes only affect invoices issued afterwards; stored PDFs never change.
+- A "sample invoice" preview on the settings screen using fake data.
+
+### Security
+
+- bol client id/secret from env vars only. Never stored in the DB, never sent
+  to the frontend, never logged. The HTTP client redacts the Authorization
+  header in any log or error.
+- No host port published in the example compose; app joins the Pangolin
+  network.
+- CSRF protection on all state-changing requests: reject unless
+  `Sec-Fetch-Site` is `same-origin` (fall back to an `Origin` host match when
+  the header is absent). Needed because the proxy's session cookie would
+  otherwise authorize cross-site posts.
+- Upload validation (type sniffing, size limits); uploaded files stored under
+  generated names, never user-supplied paths. Invoice filenames are built only
+  from the formatted invoice number, which is validated to a safe character set.
+- Chromium renders only the app's own template, with no JS and no network (see
+  Rendering). All customer text is HTML-escaped.
+- Container runs as non-root, read-only root filesystem where practical. The
+  only outbound traffic is to bol's API and image hosts.
+- Security headers (CSP without third-party sources, no-sniff, frame-ancestors
+  self).
+- Backups: `/data` + `/invoices` is all state. README says so.
+
+### Deployment
+
+- Multi-stage Dockerfile, Playwright Chromium bundled. Image published to
+  GHCR by a GitHub Actions workflow on tag.
+- Example `docker-compose.yml` with the two volumes, env vars, and an external
+  network for the Pangolin client.
+- Env vars: `BOL_CLIENT_ID`, `BOL_CLIENT_SECRET`, optional `TZ` (default
+  Europe/Amsterdam; used for invoice dates and the yearly counter reset).
+- `/healthz` endpoint for the container healthcheck: process up and DB
+  readable. It does not render anything or call bol.
+
+## Open items (to settle later, not blocking the build)
+
+- **Layout**: where each element sits on the page is still to be discussed.
+  Build a clean default layout first. Keep the template easy to rearrange.
+- **Shipping costs**: confirm whether bol's order data carries them. The manual
+  field covers the case where it doesn't.
+- **Invoice requests list**: confirm whether consumer requests appear.
+- **Corrections**: if an issued invoice is wrong, Dutch practice is a credit
+  note plus a new invoice. Not in v1. For now an issued invoice is final.
+
+## Left to the builder
+
+- Backend framework, ORM vs raw SQL, React UI kit, test tooling.
+- Exact bol endpoint fields from the OpenAPI spec.
+- Default layout and bundled fonts.
