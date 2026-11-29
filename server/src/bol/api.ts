@@ -8,9 +8,13 @@ type Party = { firstName?: string; surname?: string; company?: string; vatNumber
   zipCode?: string; city?: string; countryCode?: string };
 type RawOrder = { orderId: string; orderPlacedDateTime: string; billingDetails?: Party; shipmentDetails?: Party;
   orderItems: { orderItemId: string; quantity: number; quantityShipped: number; quantityCancelled: number;
-    unitPrice: number; product: { ean: string; title: string } }[] };
+    unitPrice: number; product?: { ean: string; title: string } }[] };
 type RawShipments = { shipments?: { shipmentId: string; shipmentDateTime?: string; shipmentItems?: { orderItemId: string }[] }[] };
 type RawRequest = { orderId: string; shipmentId: string; status: string; statusTransitions?: { statusDateTime: string }[] };
+
+// Earliest (dir -1) or latest (dir 1) of ISO timestamps; undefined when empty.
+const extremeIso = (dates: string[], dir: 1 | -1): string | undefined =>
+  dates.reduce<string | undefined>((m, d) => (m === undefined || (Date.parse(d) - Date.parse(m)) * dir > 0 ? d : m), undefined);
 
 const join = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ');
 
@@ -38,31 +42,48 @@ export class BolApi {
       this.#c.requestJson<RawOrder>('GET', `/retailer/orders/${id}`),
       this.#c.requestJson<RawShipments>('GET', '/retailer/shipments', { query: { 'order-id': orderId } }),
     ]);
+    // shortcut: only page 1 of shipments is read; one order's shipments fit there
     const shipments = s.shipments ?? [];
     const items: OrderItem[] = order.orderItems.map((i) => {
-      const sh = shipments.find((x) => x.shipmentItems?.some((si) => si.orderItemId === i.orderItemId));
+      const dates = shipments.filter((x) => x.shipmentItems?.some((si) => si.orderItemId === i.orderItemId))
+        .map((x) => x.shipmentDateTime).filter((d): d is string => !!d);
       const item: OrderItem = {
-        orderItemId: i.orderItemId, ean: i.product.ean, title: i.product.title,
+        orderItemId: i.orderItemId, ean: i.product?.ean ?? '', title: i.product?.title ?? '',
         unitPrice: Math.round(i.unitPrice * 100), quantity: i.quantity,
         quantityShipped: i.quantityShipped, quantityCancelled: i.quantityCancelled,
       };
-      if (sh?.shipmentDateTime) item.shipDate = localDate(sh.shipmentDateTime, this.#tz);
+      // an item split over several shipments gets the latest date
+      const last = extremeIso(dates, 1);
+      if (last) item.shipDate = localDate(last, this.#tz);
       return item;
     });
     return { orderId: order.orderId, orderDate: order.orderPlacedDateTime, customer: toCustomer(order),
       items, shippingCost: null, shipmentIds: shipments.map((x) => x.shipmentId) };
   }
 
-  listInvoiceRequests(refresh = false): Promise<InvoiceRequest[]> {
+  listInvoiceRequests({ refresh = false }: { refresh?: boolean } = {}): Promise<InvoiceRequest[]> {
     if (!refresh && this.#requests && Date.now() - this.#requests.at < 60_000) return this.#requests.list;
-    const list = this.#c.requestJson<{ invoiceRequests?: RawRequest[] }>('GET', '/retailer/shipments/invoices/requests')
-      .then((r) => (r.invoiceRequests ?? []).map((x) => ({
-        orderId: x.orderId, shipmentId: x.shipmentId, status: x.status,
-        requestedAt: (x.statusTransitions ?? []).map((t) => t.statusDateTime).sort()[0] ?? '' })));
+    const list = this.#fetchRequests();
     const entry = { at: Date.now(), list };
     this.#requests = entry;
     list.catch(() => { if (this.#requests === entry) this.#requests = null; });
     return list;
+  }
+
+  async #fetchRequests(): Promise<InvoiceRequest[]> {
+    const out: InvoiceRequest[] = [];
+    // shortcut: at most 10 pages of open requests are read, upgrade if a seller has more
+    for (let page = 1; page <= 10; page++) {
+      const r = await this.#c.requestJson<{ invoiceRequests?: RawRequest[] }>('GET', '/retailer/shipments/invoices/requests',
+        { query: { state: 'OPEN', page: String(page) } });
+      if (!r.invoiceRequests?.length) break;
+      for (const x of r.invoiceRequests) {
+        out.push({ orderId: x.orderId, shipmentId: x.shipmentId, status: x.status,
+          requestedAt: extremeIso((x.statusTransitions ?? []).map((t) => t.statusDateTime), -1) ?? '' });
+      }
+      if (page === 10) console.warn('bol: invoice request list truncated at 10 pages');
+    }
+    return out;
   }
 
   async getPrimaryImageUrl(ean: string): Promise<string | null> {
