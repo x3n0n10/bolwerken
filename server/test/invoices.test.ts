@@ -32,7 +32,8 @@ const orders: Record<string, OrderData> = {
 const api = {
   getOrder: async (id: string) => { const o = orders[id]; if (!o) throw new BolNotFoundError(); return structuredClone(o); },
   uploadInvoice: async () => 'P', getProcessStatus: async () => 'success' as const,
-  listInvoiceRequests: async () => [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '2026-11-05T00:00:00Z' }],
+  listInvoiceRequests: async () => [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '2026-11-05T00:00:00Z' },
+    { orderId: '1000001', shipmentId: 'S2', status: 'OPEN', requestedAt: '2026-11-04T00:00:00Z' }],
 };
 
 const year = (tz: string) => counterScope('{YYYY}-{NUMBER:4}', new Date(), tz);
@@ -157,6 +158,13 @@ test('order response and requests carry invoice info', async () => {
   assert.equal(o.unshippedCount, 0);
   const reqs = await (await fetch(`${t.base}/api/requests`)).json();
   assert.match(reqs[0].invoiceNumber, /-0001$/);
+  t.close();
+});
+
+test('requests: one row per order, earliest requestedAt kept', async () => {
+  const t = setup();
+  const reqs = await (await fetch(`${t.base}/api/requests`)).json();
+  assert.deepEqual(reqs.map((r: { orderId: string; requestedAt: string }) => [r.orderId, r.requestedAt]), [['1000001', '2026-11-04T00:00:00Z']]);
   t.close();
 });
 

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { unshippedCount } from '../bol/api.ts';
+import type { InvoiceRequest } from '../bol/types.ts';
 import type { Db } from '../db.ts';
 import type { Services } from '../app.ts';
 
@@ -10,7 +11,13 @@ export function ordersRouter({ db, api, thumbs, snapshots }: Pick<Services, 'api
     .all(...orderIds) as { order_number: string; invoice_number: string }[]).map((x) => [x.order_number, x.invoice_number]));
 
   r.get('/requests', async (req, res) => {
-    const list = await api.listInvoiceRequests({ refresh: req.query.refresh === '1' });
+    // One row per order: an order with several shipments has several requests; keep the earliest.
+    const byOrder = new Map<string, InvoiceRequest>();
+    for (const x of await api.listInvoiceRequests({ refresh: req.query.refresh === '1' })) {
+      const seen = byOrder.get(x.orderId);
+      if (!seen || Date.parse(x.requestedAt) < Date.parse(seen.requestedAt)) byOrder.set(x.orderId, x);
+    }
+    const list = [...byOrder.values()];
     const done = invoiced(list.map((x) => x.orderId));
     res.json(list.map((x) => ({ ...x, invoiceNumber: done.get(x.orderId) })));
   });

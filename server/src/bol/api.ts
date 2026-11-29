@@ -110,8 +110,11 @@ const STATUS = new Map<string, 'pending' | 'success' | 'failure'>([['PENDING', '
 
 export const invoiceableItems = (o: OrderData): OrderItem[] => o.items.filter((i) => i.quantityShipped > 0);
 
-export const latestShipDate = (items: OrderItem[]): string | undefined =>
-  items.map((i) => i.shipDate).filter((d): d is string => !!d).sort().at(-1);
+// Distinct ship dates, oldest first.
+export const shipDates = (items: OrderItem[]): string[] =>
+  [...new Set(items.map((i) => i.shipDate).filter((d): d is string => !!d))].sort();
+
+export const latestShipDate = (items: OrderItem[]): string | undefined => shipDates(items).at(-1);
 
 // Items still waiting to ship (neither shipped nor cancelled in full).
 export const unshippedCount = (o: OrderData): number =>

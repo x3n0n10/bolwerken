@@ -5,6 +5,8 @@ import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
 import { formatDate } from '../../../server/src/format.ts';
 
+const STATUS: Record<string, string> = { OPEN: 'Open', UPLOAD_ERROR: 'Uploadfout' };
+
 export default function Home() {
   const nav = useNavigate();
   const tz = useTz();
@@ -30,16 +32,17 @@ export default function Home() {
           <h2 className="text-lg font-semibold">Open factuurverzoeken</h2>
           <button className="btn-secondary" onClick={() => load(true)} disabled={loading}>Vernieuwen</button>
         </div>
-        {loading && <p className="text-slate-600">bol is druk, even geduld…</p>}
+        {loading && <p aria-live="polite" className="text-slate-600">bol is druk, even geduld…</p>}
         {error && <p role="alert" className="text-red-700">{error} <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
-        {!loading && list?.length === 0 && <p className="text-slate-600">Geen open verzoeken.</p>}
+        {!loading && !error && list?.length === 0 && <p className="text-slate-600">Geen open verzoeken.</p>}
         <ul className="space-y-2">
-          {!loading && list?.map((r) => (
-            <li key={r.shipmentId}>
+          {list?.map((r) => (
+            <li key={r.orderId}>
               <Link to={`/bestelling/${encodeURIComponent(r.orderId)}`} className="card flex min-h-[44px] items-center justify-between gap-3">
                 <span className="font-medium">{r.orderId}</span>
-                <span className="text-sm text-slate-600">
+                <span className="text-right text-sm text-slate-600">
                   {r.invoiceNumber ? `Factuur ${r.invoiceNumber}` : r.requestedAt && formatDate(r.requestedAt, tz)}
+                  <br />{STATUS[r.status] ?? r.status}
                 </span>
               </Link>
             </li>

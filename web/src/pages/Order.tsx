@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getOrder } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
-import { invoiceableItems, latestShipDate } from '../../../server/src/bol/api.ts';
+import { invoiceableItems, shipDates } from '../../../server/src/bol/api.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
 import { invoiceTotals } from '../../../server/src/money.ts';
 
@@ -18,7 +18,8 @@ export default function Order() {
   const { order, existingInvoice, unshippedCount, snapshotId } = view;
   const c = order.customer;
   const shipped = invoiceableItems(order);
-  const shipDate = latestShipDate(shipped);
+  const dates = shipDates(shipped);
+  const hasShipping = order.shippingCost !== null;
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Bestelling {order.orderId}</h1>
@@ -45,7 +46,7 @@ export default function Order() {
         </address>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 text-sm text-slate-600">
           <dt>Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
-          {shipDate && <><dt>Verzonden</dt><dd>{formatDate(shipDate, tz)}</dd></>}
+          {dates.length > 0 && <><dt>Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
         </dl>
       </section>
 
@@ -58,9 +59,10 @@ export default function Order() {
               {thumb ? <img src={thumb} alt="" className="h-14 w-14 shrink-0 rounded object-contain" /> : <div className="h-14 w-14 shrink-0 rounded bg-slate-100" />}
               <div className="min-w-0 flex-1">
                 <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
+                <div className="text-sm text-slate-600">EAN {i.ean}</div>
                 <div className="text-sm text-slate-600">
                   {i.quantity} × {formatEuro(i.unitPrice)}
-                  {cancelled ? ' · geannuleerd' : i.quantityShipped < i.quantity ? ` · ${i.quantityShipped} van ${i.quantity} verzonden` : ''}
+                  {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
                 </div>
               </div>
             </li>
@@ -68,8 +70,9 @@ export default function Order() {
         })}
       </ul>
 
+      {hasShipping && <p className="flex justify-between"><span>Verzendkosten</span><span>{formatEuro(order.shippingCost!)}</span></p>}
       <p className="flex justify-between font-semibold">
-        <span>Totaal (verzonden artikelen){order.shippingCost !== null && ' incl. verzendkosten'}</span>
+        <span>Totaal (verzonden artikelen){hasShipping && ' incl. verzendkosten'}</span>
         <span>{formatEuro(invoiceTotals(shipped, order.shippingCost).total)}</span>
       </p>
 
