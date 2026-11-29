@@ -7,6 +7,7 @@ import { openDb } from './db.ts';
 import { ThumbnailCache } from './images.ts';
 import { Renderer } from './render/browser.ts';
 import { SnapshotStore } from './snapshots.ts';
+import { resumePolling } from './uploads.ts';
 
 process.umask(0o077); // db, -wal and -shm files get 0600
 const config = loadConfig(process.env);
@@ -14,5 +15,6 @@ const db = openDb(`${config.dataDir}/bolwerken.db`);
 const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecret: config.bolClientSecret, demo: config.bolDemo, readOnly: config.readOnly }), config.tz);
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
+resumePolling({ config, db, api });
 createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir) })
   .listen(config.port, () => console.log(`listening on ${config.port}`));

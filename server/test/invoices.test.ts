@@ -31,6 +31,7 @@ const orders: Record<string, OrderData> = {
 };
 const api = {
   getOrder: async (id: string) => { const o = orders[id]; if (!o) throw new BolNotFoundError(); return structuredClone(o); },
+  uploadInvoice: async () => 'P', getProcessStatus: async () => 'success' as const,
   listInvoiceRequests: async () => [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '2026-11-05T00:00:00Z' }],
 };
 

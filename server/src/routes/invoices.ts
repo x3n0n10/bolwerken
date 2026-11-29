@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Router } from 'express';
 import { findInvoiceByNumber, listInvoices, listUploads } from '../db.ts';
-import { confirmInvoice, invoiceFileName, previewPdf, type InvoiceDeps } from '../invoices.ts';
+import { confirmInvoice, invoiceFileName, previewPdf, readInvoicePdf, type InvoiceDeps } from '../invoices.ts';
 import type { Cents } from '../money.ts';
 
 // Missing/null -> null; integer 0..100000 -> value; anything else -> undefined (400).
@@ -12,7 +10,7 @@ const parseShipping = (body: unknown): Cents | null | undefined => {
 };
 
 export function invoicesRouter(deps: InvoiceDeps): Router {
-  const { db, config } = deps;
+  const { db } = deps;
   const r = Router();
 
   r.post('/snapshots/:id/preview', async (req, res) => {
@@ -40,8 +38,7 @@ export function invoicesRouter(deps: InvoiceDeps): Router {
     const inv = findInvoiceByNumber(db, req.params.number);
     if (!inv) { res.status(404).json({ error: 'Factuur niet gevonden' }); return; }
     const name = invoiceFileName(inv.invoice_number);
-    const pdf = await readFile(join(config.invoicesDir, name)).catch(() => null);
-    if (!pdf) { res.status(404).json({ error: 'Factuur niet gevonden' }); return; }
+    const pdf = await readInvoicePdf(deps, inv.invoice_number);
     res.type('application/pdf')
       .set('Content-Disposition', `${req.query.download === '1' ? 'attachment' : 'inline'}; filename="${name}"`)
       .send(pdf);

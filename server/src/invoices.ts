@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Services } from './app.ts';
 import { invoiceableItems } from './bol/api.ts';
@@ -16,6 +16,9 @@ export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer'
 export class SnapshotExpiredError extends Error {}
 export class NothingToInvoiceError extends Error {}
 export class SettingsIncompleteError extends Error {}
+export class InvoiceNotFoundError extends Error {}
+export class NoShipmentsError extends Error {}
+export class PdfTooLargeError extends Error {}
 export class AlreadyInvoicedError extends Error {
   invoiceNumber: string;
   constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
@@ -28,6 +31,15 @@ function snapshotOrThrow(deps: InvoiceDeps, id: string): Snapshot {
 }
 
 export const invoiceFileName = (invoiceNumber: string): string => `${invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+
+// Stats first so an oversized PDF (maxBytes) is rejected without being read.
+export async function readInvoicePdf({ config }: { config: Config }, invoiceNumber: string, maxBytes = Infinity): Promise<Buffer> {
+  const path = join(config.invoicesDir, invoiceFileName(invoiceNumber));
+  const st = await stat(path).catch(() => null);
+  if (!st) throw new InvoiceNotFoundError();
+  if (st.size > maxBytes) throw new PdfTooLargeError();
+  return readFile(path);
+}
 
 // The manual value only counts when bol gave no shipping cost.
 const effectiveShipping = (s: Snapshot, manual: Cents | null): Cents | null => s.shippingCost ?? manual;

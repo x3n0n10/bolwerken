@@ -93,6 +93,9 @@ export function listUploads(db: Db, invoiceId: number): UploadRow[] {
   return db.prepare('SELECT * FROM bol_uploads WHERE invoice_id = ? ORDER BY shipment_id').all(invoiceId) as UploadRow[];
 }
 
+export const listProcessingInvoiceIds = (db: Db): number[] =>
+  (db.prepare("SELECT DISTINCT invoice_id FROM bol_uploads WHERE status = 'processing' AND process_id IS NOT NULL").all() as { invoice_id: number }[]).map((r) => r.invoice_id);
+
 export function upsertUpload(db: Db, row: UploadRow): void {
   db.prepare(`INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,?,?,?)
     ON CONFLICT(shipment_id) DO UPDATE SET invoice_id = excluded.invoice_id, status = excluded.status,
