@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
@@ -11,7 +11,7 @@ import type { OrderData } from '../src/bol/types.ts';
 import { loadConfig } from '../src/config.ts';
 import { listInvoices, listUploads, openDb, saveSettings } from '../src/db.ts';
 import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
-import { peekNextNumber, setNextValue } from '../src/numbering.ts';
+import { counterScope, peekNextNumber, setNextValue } from '../src/numbering.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -33,6 +33,8 @@ const api = {
   getOrder: async (id: string) => { const o = orders[id]; if (!o) throw new BolNotFoundError(); return structuredClone(o); },
   listInvoiceRequests: async () => [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '2026-11-05T00:00:00Z' }],
 };
+
+const year = (tz: string) => counterScope('{YYYY}-{NUMBER:4}', new Date(), tz);
 
 function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf']) {
   const db = openDb(':memory:');
@@ -67,7 +69,7 @@ test('concurrent confirms on two orders -> distinct consecutive numbers', async 
   const t = setup(); const [a, b] = [await t.load('1000001'), await t.load('1000002')];
   const rs = await Promise.all([a, b].map((id) => t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })));
   const nums = (await Promise.all(rs.map((r) => r.json()))).map((j) => j.invoiceNumber).sort();
-  const y = new Date().getFullYear();
+  const y = year(t.config.tz);
   assert.deepEqual(nums, [`${y}-0001`, `${y}-0002`]);
   assert.equal(t.next(), 3);
   t.close();
@@ -75,12 +77,26 @@ test('concurrent confirms on two orders -> distinct consecutive numbers', async 
 
 test('lost counter race -> retries with next number, no leftover temp file', async () => {
   let first = true;
-  const t = setup((real) => async (html) => { const pdf = await real(html); if (first) { first = false; setNextValue(t.db, String(new Date().getFullYear()), 2); } return pdf; });
+  const t = setup((real) => async (html) => { const pdf = await real(html); if (first) { first = false; setNextValue(t.db, year(t.config.tz), 2); } return pdf; });
   const id = await t.load('1000001');
   const r = await (await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).json();
   assert.match(r.invoiceNumber, /-0002$/);
   assert.equal(t.files().length, 1);
   assert.ok(!t.files()[0].startsWith('.tmp-'));
+  t.close();
+});
+
+test('final file already exists -> never overwritten; committed row kept, temp PDF kept', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  const final = join(t.config.invoicesDir, `${year(t.config.tz)}-0001.pdf`);
+  writeFileSync(final, 'old');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
+  assert.equal(r.status, 500);
+  assert.equal(readFileSync(final, 'utf8'), 'old');
+  assert.equal(listInvoices(t.db).length, 1);
+  const tmps = t.files().filter((f) => f.startsWith('.tmp-'));
+  assert.equal(tmps.length, 1);
+  assert.equal(readFileSync(join(t.config.invoicesDir, tmps[0])).subarray(0, 5).toString(), '%PDF-');
   t.close();
 });
 

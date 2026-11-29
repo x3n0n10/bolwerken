@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Services } from './app.ts';
 import { invoiceableItems } from './bol/api.ts';
@@ -74,8 +75,9 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
     const cand = peekNextNumber(db, settings.numberFormat, now, config.tz);
     const pdf = await renderPdf(deps, settings, snap, cand.formatted, shipping, now, false);
     const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
-    await writeFile(tmp, pdf);
+    let committed = false;
     try {
+      await writeFile(tmp, pdf);
       const won = transaction(db, () => {
         const again = findInvoiceByOrder(db, snap.orderId);
         if (again) throw new AlreadyInvoicedError(again.invoice_number);
@@ -90,11 +92,18 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
         return true;
       });
       if (won) {
-        await rename(tmp, join(config.invoicesDir, invoiceFileName(cand.formatted)));
+        committed = true;
+        // COPYFILE_EXCL, not rename: never overwrite an existing file (hard links fail on some volumes)
+        try { await copyFile(tmp, join(config.invoicesDir, invoiceFileName(cand.formatted)), constants.COPYFILE_EXCL); } catch (e) {
+          console.error(`invoice ${cand.formatted} is saved in the database but its PDF is still at ${tmp}`);
+          throw e;
+        }
+        await unlink(tmp).catch(() => {});
         return { invoiceNumber: cand.formatted };
       }
     } finally {
-      await unlink(tmp).catch(() => {}); // no-op after a successful rename
+      // after commit the temp file may be the only copy of the PDF: keep it
+      if (!committed) await unlink(tmp).catch(() => {});
     }
   }
   throw new Error('invoice number conflict');
