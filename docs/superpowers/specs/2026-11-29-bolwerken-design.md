@@ -1,7 +1,7 @@
 # bolwerken — design
 
 Date: 2026-11-29
-Status: draft, awaiting approval
+Status: approved 2026-11-29
 
 ## Intent
 
