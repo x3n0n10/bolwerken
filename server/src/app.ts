@@ -4,12 +4,24 @@ import express, { type Express } from 'express';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 import { csrfGuard, securityHeaders } from './http/security.ts';
+import { apiErrorHandler } from './http/errors.ts';
+import type { AssetCache } from './assets.ts';
+import type { BolApi } from './bol/api.ts';
+import type { ThumbnailCache } from './images.ts';
+import { invoicesRouter } from './routes/invoices.ts';
+import { ordersRouter } from './routes/orders.ts';
+import type { Renderer } from './render/browser.ts';
+import type { SnapshotStore } from './snapshots.ts';
 
-export type AppDeps = { config: Config; db: Db };
+export type Services = {
+  api: Pick<BolApi, 'getOrder' | 'listInvoiceRequests'>; renderer: Pick<Renderer, 'renderPdf'>;
+  thumbs: Pick<ThumbnailCache, 'getMany'>; snapshots: SnapshotStore; assets: AssetCache;
+};
+export type AppDeps = { config: Config; db: Db } & Services;
 
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export function createApp({ db }: AppDeps): Express {
+export function createApp({ config, db, api, renderer, thumbs, snapshots, assets }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true); // only reachable through the reverse proxy
@@ -25,7 +37,9 @@ export function createApp({ db }: AppDeps): Express {
     }
   });
 
+  app.use('/api', express.json({ limit: '10kb' }), ordersRouter({ db, api, thumbs, snapshots }), invoicesRouter({ config, db, renderer, assets, snapshots }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });
+  app.use('/api', apiErrorHandler);
 
   if (existsSync(webDist)) {
     app.use(express.static(webDist));

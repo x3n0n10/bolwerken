@@ -1,6 +1,6 @@
 import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, Snapshot } from '../bol/types.ts';
-import { computeTotals, lineTotal, VAT_PERCENT, type Cents } from '../money.ts';
+import { invoiceTotals, lineTotal, VAT_PERCENT, type Cents } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
 import { invoiceableItems, latestShipDate } from '../bol/api.ts';
 
@@ -49,7 +49,7 @@ const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
 };
 
 const totals = (i: InvoiceInput, items: OrderItem[]) => {
-  const t = computeTotals(items.map((x) => ({ quantity: x.quantityShipped, unitPrice: x.unitPrice })), i.shippingCost);
+  const t = invoiceTotals(items, i.shippingCost);
   return `<table class="totals"><tr><td>Subtotaal (excl. btw)</td><td class="n">${formatEuro(t.subtotal)}</td></tr>` +
     `<tr><td>Btw ${VAT_PERCENT}%</td><td class="n">${formatEuro(t.vat)}</td></tr>` +
     `<tr class="grand"><td>Totaal (incl. btw)</td><td class="n">${formatEuro(t.total)}</td></tr></table>`;

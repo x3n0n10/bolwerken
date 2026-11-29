@@ -1,13 +1,14 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { createApp } from '../src/app.ts';
+import { createApp, type Services } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, type Db } from '../src/db.ts';
 
 const config = loadConfig({ BOL_CLIENT_ID: 'id', BOL_CLIENT_SECRET: 's' });
 const db = openDb(':memory:');
-const server = createApp({ config, db }).listen(0);
+const services = {} as unknown as Services; // routes are not exercised here
+const server = createApp({ config, db, ...services }).listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 after(() => server.close());
 
@@ -48,7 +49,7 @@ test('GET /healthz -> 200 {ok:true}', async () => {
   assert.deepEqual(await r.json(), { ok: true });
 });
 test('GET /healthz -> 500 when db throws', async () => {
-  const s = createApp({ config, db: { prepare: () => { throw new Error('x'); } } as unknown as Db }).listen(0);
+  const s = createApp({ config, ...services, db: { prepare: () => { throw new Error('x'); } } as unknown as Db }).listen(0);
   const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/healthz`);
   s.close();
   assert.equal(r.status, 500);

@@ -8,3 +8,7 @@ export function computeTotals(lines: { quantity: number; unitPrice: Cents }[], s
   const vat = Math.round(total * VAT_PERCENT / (100 + VAT_PERCENT));
   return { total, vat, subtotal: total - vat };
 }
+
+// Totals of what gets invoiced; the stored total and the template both use this.
+export const invoiceTotals = (items: { quantityShipped: number; unitPrice: Cents }[], shipping: Cents | null) =>
+  computeTotals(items.map((i) => ({ quantity: i.quantityShipped, unitPrice: i.unitPrice })), shipping);

@@ -112,3 +112,7 @@ export const invoiceableItems = (o: OrderData): OrderItem[] => o.items.filter((i
 
 export const latestShipDate = (items: OrderItem[]): string | undefined =>
   items.map((i) => i.shipDate).filter((d): d is string => !!d).sort().at(-1);
+
+// Items still waiting to ship (neither shipped nor cancelled in full).
+export const unshippedCount = (o: OrderData): number =>
+  o.items.filter((i) => i.quantityShipped + i.quantityCancelled < i.quantity).length;

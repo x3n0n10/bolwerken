@@ -1,0 +1,101 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Services } from './app.ts';
+import { invoiceableItems } from './bol/api.ts';
+import type { Snapshot } from './bol/types.ts';
+import type { Config } from './config.ts';
+import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
+import { invoiceTotals, type Cents } from './money.ts';
+import { peekNextNumber, setNextValue } from './numbering.ts';
+import { renderInvoiceHtml } from './render/template.ts';
+
+export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots'>;
+
+export class SnapshotExpiredError extends Error {}
+export class NothingToInvoiceError extends Error {}
+export class SettingsIncompleteError extends Error {}
+export class AlreadyInvoicedError extends Error {
+  invoiceNumber: string;
+  constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
+}
+
+function snapshotOrThrow(deps: InvoiceDeps, id: string): Snapshot {
+  const s = deps.snapshots.get(id);
+  if (!s) throw new SnapshotExpiredError();
+  return s;
+}
+
+export const invoiceFileName = (invoiceNumber: string): string => `${invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+
+// The manual value only counts when bol gave no shipping cost.
+const effectiveShipping = (s: Snapshot, manual: Cents | null): Cents | null => s.shippingCost ?? manual;
+
+function renderPdf(deps: InvoiceDeps, settings: Settings, snapshot: Snapshot, invoiceNumber: string, shippingCost: Cents | null, now: Date, preview: boolean) {
+  return deps.renderer.renderPdf(renderInvoiceHtml({
+    snapshot, settings, ...deps.assets.get(),
+    invoiceNumber, invoiceDate: now, tz: deps.config.tz, shippingCost, preview,
+  }));
+}
+
+export function previewPdf(deps: InvoiceDeps, snapshotId: string, manualShipping: Cents | null, now = new Date()): Promise<Buffer> {
+  const snap = snapshotOrThrow(deps, snapshotId);
+  const settings = getSettings(deps.db);
+  const next = peekNextNumber(deps.db, settings.numberFormat, now, deps.config.tz);
+  return renderPdf(deps, settings, snap, next.formatted, effectiveShipping(snap, manualShipping), now, true);
+}
+
+// Node is single-threaded but renders await; serialise so one process never races itself.
+let lock: Promise<unknown> = Promise.resolve();
+const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
+  const run = lock.then(fn);
+  lock = run.catch(() => {});
+  return run;
+};
+
+export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, shippingCost: Cents | null, now = new Date()): Promise<{ invoiceNumber: string }> =>
+  exclusive(() => confirm(deps, snapshotId, shippingCost, now));
+
+async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Cents | null, now: Date) {
+  const { db, config } = deps;
+  const snap = snapshotOrThrow(deps, snapshotId);
+  const shipping = effectiveShipping(snap, manualShipping);
+  const items = invoiceableItems(snap);
+  const existing = findInvoiceByOrder(db, snap.orderId);
+  if (existing) throw new AlreadyInvoicedError(existing.invoice_number);
+  if (items.length === 0) throw new NothingToInvoiceError();
+  const settings = getSettings(db);
+  if (![settings.companyName, settings.street, settings.postalCode, settings.city, settings.kvk, settings.btw].every((v) => v.trim()))
+    throw new SettingsIncompleteError();
+  const total = invoiceTotals(items, shipping).total;
+  await mkdir(config.invoicesDir, { recursive: true });
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cand = peekNextNumber(db, settings.numberFormat, now, config.tz);
+    const pdf = await renderPdf(deps, settings, snap, cand.formatted, shipping, now, false);
+    const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
+    await writeFile(tmp, pdf);
+    try {
+      const won = transaction(db, () => {
+        const again = findInvoiceByOrder(db, snap.orderId);
+        if (again) throw new AlreadyInvoicedError(again.invoice_number);
+        if (peekNextNumber(db, settings.numberFormat, now, config.tz).value !== cand.value) return false;
+        setNextValue(db, cand.scope, cand.value + 1);
+        const stamp = now.toISOString();
+        const { lastInsertRowid } = db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
+          .run(cand.formatted, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
+        // plain INSERT, not upsert: a shipment already tied to another invoice must fail loudly
+        const up = db.prepare("INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,'none',NULL,?)");
+        for (const sid of snap.shipmentIds) up.run(lastInsertRowid, sid, stamp);
+        return true;
+      });
+      if (won) {
+        await rename(tmp, join(config.invoicesDir, invoiceFileName(cand.formatted)));
+        return { invoiceNumber: cand.formatted };
+      }
+    } finally {
+      await unlink(tmp).catch(() => {}); // no-op after a successful rename
+    }
+  }
+  throw new Error('invoice number conflict');
+}
