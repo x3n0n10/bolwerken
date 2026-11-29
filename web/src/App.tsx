@@ -1,11 +1,14 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { getConfig } from './api.ts';
-import { TzContext } from './tz.ts';
+import { ConfigContext } from './tz.ts';
 import { useLoad } from './useLoad.ts';
 import Home from './pages/Home.tsx';
 import Order from './pages/Order.tsx';
+const Preview = lazy(() => import('./pages/Preview.tsx')); // keeps pdfjs out of the entry bundle
+const Invoice = lazy(() => import('./pages/Invoice.tsx'));
 
-// History, Settings, Preview and Invoice arrive in later tasks.
+// History and Settings arrive in later tasks.
 const Soon = () => <p className="text-slate-600">Deze pagina komt binnenkort.</p>;
 
 export default function App() {
@@ -21,15 +24,15 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">
         {cfg.error && <p role="alert" className="text-red-700">{cfg.error} <button className="btn-secondary ml-2" onClick={cfg.reload}>Opnieuw</button></p>}
-        {cfg.data && <TzContext.Provider value={cfg.data.tz}><Routes>
+        {cfg.data && <ConfigContext.Provider value={cfg.data}><Suspense fallback={<p className="text-slate-600">Laden…</p>}><Routes>
           <Route path="/" element={<Home />} />
           <Route path="/bestelling/:orderId" element={<Order />} />
-          <Route path="/bestelling/:orderId/voorbeeld" element={<Soon />} />
-          <Route path="/factuur/:number" element={<Soon />} />
+          <Route path="/bestelling/:orderId/voorbeeld" element={<Preview />} />
+          <Route path="/factuur/:number" element={<Invoice />} />
           <Route path="/historie" element={<Soon />} />
           <Route path="/instellingen" element={<Soon />} />
           <Route path="*" element={<p>Pagina niet gevonden.</p>} />
-        </Routes></TzContext.Provider>}
+        </Routes></Suspense></ConfigContext.Provider>}
       </main>
     </>
   );

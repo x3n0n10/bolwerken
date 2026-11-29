@@ -1,4 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export const TzContext = createContext('');
-export const useTz = () => useContext(TzContext);
+export type Config = { readOnly: boolean; demo: boolean; tz: string };
+export const ConfigContext = createContext<Config>({ readOnly: false, demo: false, tz: '' });
+export const useConfig = () => useContext(ConfigContext);
+export const useTz = () => useConfig().tz;

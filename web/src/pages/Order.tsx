@@ -77,7 +77,7 @@ export default function Order() {
       </p>
 
       {!existingInvoice && (
-        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`)}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}${hasShipping ? '' : '&ship=1'}`)}>
           Factuur maken
         </button>
       )}

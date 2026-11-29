@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError } from './api.ts';
+import { errorText } from './api.ts';
 
 // Runs `fn` on mount and when `deps` change (old data dropped); aborts the stale request.
 // reload() runs it again and keeps the old data meanwhile.
@@ -13,7 +13,7 @@ export function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknow
     keep.current = false;
     fn(ac.signal)
       .then((data) => setState({ data, error: '', loading: false }))
-      .catch((e) => { if (!ac.signal.aborted) setState({ data: null, error: e instanceof ApiError ? e.message : 'Er ging iets mis', loading: false }); });
+      .catch((e) => { if (!ac.signal.aborted) setState({ data: null, error: errorText(e), loading: false }); });
     return () => ac.abort();
   }, [...deps, n]);
   return { ...state, reload: useCallback(() => { keep.current = true; setN((x) => x + 1); }, []) };
