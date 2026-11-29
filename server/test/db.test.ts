@@ -75,3 +75,12 @@ test('foreign keys enforced', () => {
   const db = openDb(':memory:');
   assert.throws(() => up(db, 99, 'S', 'none'));
 });
+
+test('settings: prototype keys in a patch are ignored', () => {
+  const db = openDb(':memory:');
+  const patch = JSON.parse('{"__proto__": "x", "toString": "y", "city": "Utrecht"}');
+  assert.equal(saveSettings(db, patch).city, 'Utrecht');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM settings').get()!.c, 1);
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('toString', '"y"');
+  assert.equal(typeof getSettings(db).toString, 'function');
+});

@@ -68,7 +68,7 @@ export function openDb(path: string): Db {
 export function getSettings(db: Db): Settings {
   const s: Record<string, unknown> = { ...DEFAULTS };
   for (const r of db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]) {
-    if (r.key in DEFAULTS) s[r.key] = JSON.parse(r.value);
+    if (Object.hasOwn(DEFAULTS, r.key)) s[r.key] = JSON.parse(r.value);
   }
   return s as Settings;
 }
@@ -77,7 +77,7 @@ export function saveSettings(db: Db, patch: Partial<Settings>): Settings {
   const ins = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
   transaction(db, () => {
     for (const [k, v] of Object.entries(patch)) {
-      if (k in DEFAULTS && v !== undefined) ins.run(k, JSON.stringify(v));
+      if (Object.hasOwn(DEFAULTS, k) && v !== undefined) ins.run(k, JSON.stringify(v));
     }
   });
   return getSettings(db);
