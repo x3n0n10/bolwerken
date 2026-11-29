@@ -9,6 +9,24 @@ export function computeTotals(lines: { quantity: number; unitPrice: Cents }[], s
   return { total, vat, subtotal: total - vat };
 }
 
+type Item = { quantity: number; quantityShipped: number; unitPrice: Cents; totalPrice: Cents };
+
+// bol's totalPrice is what the customer paid for all units; differing from unitPrice×quantity means a discount.
+export const isDiscounted = (i: Item): boolean => i.totalPrice !== i.unitPrice * i.quantity;
+
+// What the shipped units of an item cost; the stored total, PDF and web all go through this.
+export const shippedLineTotal = (i: Item): Cents =>
+  isDiscounted(i) ? Math.round(i.totalPrice * i.quantityShipped / i.quantity) : lineTotal({ quantity: i.quantityShipped, unitPrice: i.unitPrice });
+
+// Unit price shown next to the item; for a discounted item the paid price per unit.
+export function shownUnitPrice(i: Item): Cents {
+  if (!isDiscounted(i)) return i.unitPrice;
+  if (i.quantityShipped === 0) return Math.round(i.totalPrice / i.quantity);
+  return Math.round(shippedLineTotal(i) / i.quantityShipped);
+}
+
+export const DISCOUNT_LABEL = 'incl. korting';
+
 // Totals of what gets invoiced; the stored total and the template both use this.
-export const invoiceTotals = (items: { quantityShipped: number; unitPrice: Cents }[], shipping: Cents | null) =>
-  computeTotals(items.map((i) => ({ quantity: i.quantityShipped, unitPrice: i.unitPrice })), shipping);
+export const invoiceTotals = (items: Item[], shipping: Cents | null) =>
+  computeTotals(items.map((i) => ({ quantity: 1, unitPrice: shippedLineTotal(i) })), shipping);

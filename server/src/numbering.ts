@@ -1,5 +1,8 @@
 import type { Db } from './db.ts';
 
+// Invoice number as a file-name stem; two numbers with the same stem share one PDF.
+export const fileStem = (n: string): string => n.replace(/[^A-Za-z0-9_-]/g, '-');
+
 type Token = string | { year: 4 | 2 } | { number: number };
 
 const LITERAL = /^[A-Za-z0-9_/-]*$/;
@@ -56,9 +59,10 @@ export function formatInvoiceNumber(format: string, n: number, date: Date, tz: s
 export const counterScope = (format: string, date: Date, tz: string): string =>
   tokensOrThrow(format).some((t) => typeof t === 'object' && 'year' in t) ? String(yearOf(date, tz)) : 'global';
 
-const compile = (format: string) => {
+// `literal` maps the format's fixed text, e.g. to file stems.
+const compile = (format: string, literal = (t: string) => t) => {
   const re = new RegExp(`^${tokensOrThrow(format).map((t) =>
-    typeof t === 'string' ? RegExp.escape(t) : 'year' in t ? `(?<y${t.year}>\\d{${t.year}})` : `(?<n>\\d{${t.number},})`).join('')}$`);
+    typeof t === 'string' ? RegExp.escape(literal(t)) : 'year' in t ? `(?<y${t.year}>\\d{${t.year}})` : `(?<n>\\d{${t.number},})`).join('')}$`);
   return (s: string): { year?: number; n: number } | null => {
     const g = re.exec(s)?.groups;
     if (!g) return null;
@@ -78,9 +82,10 @@ export function peekNextNumber(db: Db, format: string, date: Date, tz: string): 
 
 export function wouldCollide(db: Db, format: string, nextValue: number, date: Date, tz: string): boolean {
   const scope = counterScope(format, date, tz);
-  const parse = compile(format);
+  // compare as file stems: 'F/0001' and 'F-0001' share one PDF
+  const parse = compile(format, fileStem);
   return (db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => {
-    const p = parse(r.invoice_number);
+    const p = parse(fileStem(r.invoice_number));
     return p !== null && String(p.year ?? 'global') === scope && p.n >= nextValue;
   });
 }

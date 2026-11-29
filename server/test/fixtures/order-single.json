@@ -1,4 +1,4 @@
 {"orderId":"1000001","orderPlacedDateTime":"2026-11-01T10:15:00+01:00",
  "shipmentDetails":{"firstName":"Jan","surname":"Jansen","streetName":"Voorbeeldstraat","houseNumber":"12","houseNumberExtension":"A","zipCode":"1234AB","city":"Amsterdam","countryCode":"NL","email":"jan@example.com"},
  "billingDetails":{"firstName":"Jan","surname":"Jansen","streetName":"Voorbeeldstraat","houseNumber":"12","houseNumberExtension":"A","zipCode":"1234AB","city":"Amsterdam","countryCode":"NL"},
- "orderItems":[{"orderItemId":"OI1","quantity":2,"quantityShipped":2,"quantityCancelled":0,"unitPrice":12.99,"product":{"ean":"8712345678901","title":"Voorbeeld product"}}]}
+ "orderItems":[{"orderItemId":"OI1","quantity":2,"quantityShipped":2,"quantityCancelled":0,"unitPrice":12.99,"totalPrice":23.98,"product":{"ean":"8712345678901","title":"Voorbeeld product"}}]}

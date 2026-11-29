@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
-import { ReadOnlyError } from '../src/bol/client.ts';
+import { BolError, ReadOnlyError } from '../src/bol/client.ts';
 import { loadConfig } from '../src/config.ts';
 import { listUploads, openDb, upsertUpload } from '../src/db.ts';
 import { invoiceFileName, InvoiceNotFoundError, NoShipmentsError, PdfTooLargeError } from '../src/invoices.ts';
+import { apiErrorHandler } from '../src/http/errors.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 import { refreshPolling, resumePolling, settled, startUpload, type UploadDeps } from '../src/uploads.ts';
 
@@ -100,6 +101,19 @@ test('ReadOnlyError stops remaining shipments and propagates', async () => {
   t.api.uploadInvoice = async (s) => { t.uploaded.push(s); throw new ReadOnlyError(); };
   await assert.rejects(startUpload(t.deps, NUMBER), ReadOnlyError);
   assert.deepEqual(t.uploaded, ['S1']);
+});
+
+test('bol 4xx on one shipment -> that row failed, others still uploaded; 5xx aborts', async () => {
+  const t = setup({ shipments: ['S1', 'S2', 'S3'] });
+  t.api.uploadInvoice = async (s) => { t.uploaded.push(s); if (s === 'S1') throw new BolError(400, 'bol gaf een fout (400): Bad request'); return `P-${s}`; };
+  await startUpload(t.deps, NUMBER); await settled();
+  assert.deepEqual(t.uploaded, ['S1', 'S2', 'S3']);
+  assert.deepEqual(statuses(t.db, t.id), ['failed', 'success', 'success']);
+  const u = setup();
+  u.api.uploadInvoice = async (s) => { u.uploaded.push(s); throw new BolError(503, 'bol gaf een fout (503)'); };
+  await assert.rejects(startUpload(u.deps, NUMBER), BolError);
+  assert.deepEqual(u.uploaded, ['S1']);
+  assert.deepEqual(statuses(u.db, u.id), ['none', 'none']);
 });
 
 test('resumePolling picks up a processing row from a previous run', async () => {
@@ -196,4 +210,13 @@ test('no shipments -> 409; unknown invoice -> 404', async () => {
     assert.deepEqual(await r.json(), { error: 'Deze bestelling heeft nog geen zending bij bol' });
     assert.equal((await post('/api/invoices/nope/upload')).status, 404);
   } finally { s.close(); }
+});
+
+test('error handler: bol 4xx message passed through, 5xx/network generic', () => {
+  const out: [number, unknown][] = [];
+  const res = { status: (c: number) => ({ json: (b: unknown) => out.push([c, b]) }) } as any;
+  for (const e of [new BolError(400, 'bol gaf een fout (400): Bad request'), new BolError(503, 'bol gaf een fout (503)'), new BolError(0, 'bol is niet bereikbaar')])
+    apiErrorHandler(e, {} as any, res, () => {});
+  assert.deepEqual(out, [[502, { error: 'bol gaf een fout (400): Bad request' }],
+    [502, { error: 'bol is niet bereikbaar of gaf een fout' }], [502, { error: 'bol is niet bereikbaar of gaf een fout' }]]);
 });

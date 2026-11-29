@@ -1,6 +1,7 @@
 import type { Config } from './tz.ts';
 import type { Cents } from '../../server/src/money.ts';
 import type { InvoiceRequest, Snapshot } from '../../server/src/bol/types.ts';
+import { normalizeOrderId } from '../../server/src/bol/api.ts';
 import type { listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
 
 export class ApiError extends Error {
@@ -36,7 +37,7 @@ export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'E
 
 export const getConfig = () => json<Config>('/config');
 export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenRequest[]>(`/requests${refresh ? '?refresh=1' : ''}`, { signal });
-export const getOrder = (id: string, signal?: AbortSignal) => json<OrderView>(`/orders/${num(id.replace(/\s+/g, ''))}`, { signal });
+export const getOrder = (id: string, signal?: AbortSignal) => json<OrderView>(`/orders/${num(normalizeOrderId(id))}`, { signal });
 export const preview = async (snapshotId: string, shippingCost: Cents | null, signal?: AbortSignal): Promise<Blob> =>
   (await send(`/snapshots/${num(snapshotId)}/preview`, { ...post({ shippingCost }), signal })).blob();
 export const confirm = (snapshotId: string, shippingCost: Cents | null) =>

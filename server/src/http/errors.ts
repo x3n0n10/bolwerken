@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
-import { BolError, BolNotFoundError, ReadOnlyError } from '../bol/client.ts';
-import { AlreadyInvoicedError, InvoiceNotFoundError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
+import { BolError, BolNotFoundError, isBolClientError, ReadOnlyError } from '../bol/client.ts';
+import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
 
 // Maps domain errors to Dutch JSON; mounted after the routes in app.ts.
 export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
@@ -10,9 +10,11 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof PdfTooLargeError) return send(422, 'De factuur is groter dan 2 MB en kan niet naar bol');
   if (e instanceof ReadOnlyError) return send(403, 'Alleen-lezen modus: uploaden staat uit');
   if (e instanceof BolNotFoundError) return send(404, 'Bestelling niet gevonden of ouder dan 3 maanden');
-  if (e instanceof BolError) return send(502, 'bol is niet bereikbaar of gaf een fout');
+  // 4xx: bol's own (already cleaned) reason helps the user; 5xx/network: generic
+  if (e instanceof BolError) return send(502, isBolClientError(e) ? e.message : 'bol is niet bereikbaar of gaf een fout');
   if (e instanceof SnapshotExpiredError) return send(410, 'Deze bestelling is verlopen, laad hem opnieuw');
   if (e instanceof AlreadyInvoicedError) return send(409, 'Deze bestelling heeft al een factuur', { invoiceNumber: e.invoiceNumber });
+  if (e instanceof InvoiceFileExistsError) return send(409, 'Er staat al een PDF met dit factuurnummer in de map met facturen; pas het nummerformaat of het volgende nummer aan bij Instellingen');
   if (e instanceof NothingToInvoiceError) return send(422, 'Er is nog niets verzonden om te factureren');
   if (e instanceof SettingsIncompleteError) return send(422, 'Vul eerst je bedrijfsgegevens in (naam, adres, KVK, BTW) bij Instellingen');
   if (e?.type === 'entity.too.large') return send(413, 'Het bestand of verzoek is te groot');

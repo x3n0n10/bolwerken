@@ -4,6 +4,7 @@ import { getRequests } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
 import { formatDate } from '../../../server/src/format.ts';
+import { normalizeOrderId } from '../../../server/src/bol/api.ts';
 
 const STATUS: Record<string, string> = { OPEN: 'Open', UPLOAD_ERROR: 'Uploadfout' };
 
@@ -15,14 +16,14 @@ export default function Home() {
   const { data: list, error, loading, reload } = useLoad((s) => getRequests(refresh.current, s), []);
   const load = (r: boolean) => { refresh.current = r; reload(); };
 
-  const id = value.replace(/\s+/g, '');
+  const id = normalizeOrderId(value);
   return (
     <div className="space-y-8">
       <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); if (id) nav(`/bestelling/${encodeURIComponent(id)}`); }}>
         <label htmlFor="order" className="block font-medium">Bestelnummer</label>
         <div className="flex gap-2">
-          <input id="order" inputMode="numeric" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
-            className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 px-3" placeholder="bijv. 1000001" />
+          <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
+            className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 px-3" placeholder="bijv. A2K8290LP8" />
           <button className="btn-primary" disabled={!id}>Open</button>
         </div>
       </form>

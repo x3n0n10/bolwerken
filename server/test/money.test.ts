@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeTotals } from '../src/money.ts';
+import { computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice } from '../src/money.ts';
 import { formatEuro, formatDate, localDate } from '../src/format.ts';
 
 test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', () => {
@@ -24,4 +24,17 @@ test('formatEuro / formatDate', () => {
 test('localDate rolls late UTC evening to the next Amsterdam day', () => {
   assert.equal(localDate('2026-11-04T23:30:00Z', 'Europe/Amsterdam'), '2026-11-05');
   assert.equal(localDate('2026-11-04T23:30:00Z', 'UTC'), '2026-11-04');
+});
+
+test('discounts: line total and shown unit price follow bol totalPrice, also on partial shipment', () => {
+  const plain = { quantity: 3, quantityShipped: 2, unitPrice: 1000, totalPrice: 3000 };
+  assert.equal(isDiscounted(plain), false);
+  assert.deepEqual([shippedLineTotal(plain), shownUnitPrice(plain)], [2000, 1000]);
+  const full = { quantity: 2, quantityShipped: 2, unitPrice: 1299, totalPrice: 2398 };
+  assert.equal(isDiscounted(full), true);
+  assert.deepEqual([shippedLineTotal(full), shownUnitPrice(full)], [2398, 1199]);
+  const partial = { quantity: 3, quantityShipped: 2, unitPrice: 1000, totalPrice: 2500 }; // 2500*2/3 = 1666.67
+  assert.deepEqual([shippedLineTotal(partial), shownUnitPrice(partial)], [1667, 834]);
+  assert.equal(shownUnitPrice({ ...partial, quantityShipped: 0 }), 833);
+  assert.equal(invoiceTotals([plain, full, partial], 495).total, 2000 + 2398 + 1667 + 495);
 });

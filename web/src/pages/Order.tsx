@@ -4,7 +4,7 @@ import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
 import { invoiceableItems, shipDates } from '../../../server/src/bol/api.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
-import { invoiceTotals } from '../../../server/src/money.ts';
+import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shownUnitPrice } from '../../../server/src/money.ts';
 
 export default function Order() {
   const { orderId = '' } = useParams();
@@ -61,7 +61,7 @@ export default function Order() {
                 <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
                 <div className="text-sm text-slate-600">EAN {i.ean}</div>
                 <div className="text-sm text-slate-600">
-                  {i.quantity} × {formatEuro(i.unitPrice)}
+                  {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
                   {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
                 </div>
               </div>

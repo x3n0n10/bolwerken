@@ -52,6 +52,8 @@ test('peekNextNumber / setNextValue / wouldCollide, inside a transaction', () =>
   assert.equal(wouldCollide(db, F, 5, d('2026-03-01'), tz), true);
   assert.equal(wouldCollide(db, F, 6, d('2026-03-01'), tz), false);
   assert.equal(wouldCollide(db, F, 1, d('2027-03-01'), tz), false);
+  // same PDF file name: F2026/0005 and F2026-0005 both map to F2026-0005.pdf
+  assert.equal(wouldCollide(db, 'F{YYYY}/{NUMBER:4}', 5, d('2026-03-01'), tz), true);
   db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
     .run('260009', 'O2', 'Jan Voorbeeld', 100, '2026-01-01');
   assert.equal(wouldCollide(db, '{YY}{NUMBER:4}', 9, d('2026-03-01'), tz), true);

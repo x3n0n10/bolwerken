@@ -17,8 +17,8 @@ const snap: Snapshot = {
   id: 's1', createdAt: 0, orderId: 'A000TEST', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], shippingCost: null,
   customer: { name: 'Jan Jansen', street: 'Klantlaan 2', postalCode: '5678 CD', city: "'s-Hertogenbosch", countryCode: 'NL' },
   items: [
-    { orderItemId: '1', ean: '1111111111111', title: 'Widget Müller', unitPrice: 1000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
-    { orderItemId: '2', ean: '2222222222222', title: 'Cancelled thing', unitPrice: 500, quantity: 1, quantityShipped: 0, quantityCancelled: 1 },
+    { orderItemId: '1', ean: '1111111111111', title: 'Widget Müller', unitPrice: 1000, totalPrice: 3000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
+    { orderItemId: '2', ean: '2222222222222', title: 'Cancelled thing', unitPrice: 500, totalPrice: 500, quantity: 1, quantityShipped: 0, quantityCancelled: 1 },
   ],
   thumbnails: {},
 };
@@ -42,8 +42,9 @@ test('escapes attribute values', () => {
   const h = render({ snapshot: { thumbnails: { '1111111111111': 'data:x" onerror="y' } } });
   assert.ok(h.includes('&quot; onerror=&quot;y') && !h.includes('" onerror="'));
 });
-test('T.a.v. only with company', () => {
+test('T.a.v. only with company and a contact name', () => {
   assert.ok(!render().includes('T.a.v.'));
+  assert.ok(!render({ snapshot: { customer: { ...snap.customer, company: 'Klant BV', name: '' } } }).includes('T.a.v.'));
   const h = render({ snapshot: { customer: { ...snap.customer, company: 'Klant BV', vatNumber: 'NL999' } } });
   assert.ok(h.includes('Klant BV') && h.includes('BTW: NL999') && h.includes('T.a.v. Jan Jansen'));
 });
@@ -72,3 +73,10 @@ test('bad accent colour falls back to default', () => {
   assert.ok(render({ settings: { accentColor: '#aabbcc' } }).includes('#aabbcc'));
 });
 test('same input → identical output', () => assert.equal(render(), render()));
+test('discounted item: paid unit price, line total from totalPrice, incl. korting note', () => {
+  const items = [{ ...snap.items[0], totalPrice: 2500 }]; // 3 ordered for 25,00; 2 shipped
+  const h = render({ snapshot: { items } });
+  assert.ok(h.includes('incl. korting'));
+  assert.ok(h.includes(formatEuro(1667)) && h.includes(formatEuro(834)));
+  assert.ok(!render().includes('incl. korting'));
+});

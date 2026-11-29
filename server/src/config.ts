@@ -28,12 +28,14 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const port = Number(env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
+  const tz = env.TZ || 'Europe/Amsterdam';
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { throw new Error(`Invalid TZ: ${tz} is not an IANA time zone (e.g. Europe/Amsterdam)`); }
   return {
     bolClientId: required(env, 'BOL_CLIENT_ID'),
     bolClientSecret: required(env, 'BOL_CLIENT_SECRET'),
     readOnly: flag(env, 'READ_ONLY'),
     bolDemo: flag(env, 'BOL_DEMO'),
-    tz: env.TZ || 'Europe/Amsterdam',
+    tz,
     dataDir: env.DATA_DIR || '/data',
     invoicesDir: env.INVOICES_DIR || '/invoices',
     port,

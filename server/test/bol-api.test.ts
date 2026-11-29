@@ -31,7 +31,7 @@ test('single order maps item, customer, shipmentIds', async () => {
     'GET /retailer/shipments': { shipments: [{ shipmentId: 'S1', shipmentDateTime: '2026-11-02T08:00:00+01:00', shipmentItems: [{ orderItemId: 'OI1' }] }] } });
   const o = await api.getOrder('1000001');
   assert.equal(o.items.length, 1);
-  assert.deepEqual(o.items[0], { orderItemId: 'OI1', ean: '8712345678901', title: 'Voorbeeld product', unitPrice: 1299,
+  assert.deepEqual(o.items[0], { orderItemId: 'OI1', ean: '8712345678901', title: 'Voorbeeld product', unitPrice: 1299, totalPrice: 2398,
     quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-11-02' });
   assert.deepEqual(o.customer, { name: 'Jan Jansen', street: 'Voorbeeldstraat 12 A', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' });
   assert.deepEqual(o.shipmentIds, ['S1']);

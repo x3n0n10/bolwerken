@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type { Settings } from '../db.ts';
 
 const require = createRequire(import.meta.url);
@@ -30,7 +30,7 @@ export function fontFaceCss(s: Settings, dataDir: string): string {
   const mime = s.font === 'custom' && s.customFontFile ? MIME[extname(s.customFontFile).toLowerCase()] : undefined;
   if (mime) {
     try {
-      const f = readFileSync(join(dataDir, s.customFontFile!));
+      const f = readFileSync(join(dataDir, basename(s.customFontFile!)));
       return faces(mime, [f, f], [400, 700]);
     } catch { /* missing file: fall back */ }
   }

@@ -1,6 +1,6 @@
 import { setTimeout as sleepMs } from 'node:timers/promises';
 import type { BolApi } from './bol/api.ts';
-import { ReadOnlyError } from './bol/client.ts';
+import { isBolClientError, ReadOnlyError } from './bol/client.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByNumber, listProcessingInvoiceIds, listUploads, upsertUpload, type Db } from './db.ts';
 import { InvoiceNotFoundError, NoShipmentsError, readInvoicePdf } from './invoices.ts';
@@ -79,10 +79,19 @@ async function upload(deps: UploadDeps, invoiceId: number, invoiceNumber: string
   if (!todo.length) { refreshPolling(deps, invoiceId); return invoiceId; } // e.g. after a restart
   const pdf = new Uint8Array(await readInvoicePdf(deps, invoiceNumber, MAX_PDF));
   try {
-    // sequential: bol rate-limits; a ReadOnlyError aborts the rest
+    // sequential: bol rate-limits; a ReadOnlyError or 5xx/network error aborts the rest
     for (const row of todo) {
-      const process_id = await deps.api.uploadInvoice(row.shipment_id, pdf);
-      upsertUpload(deps.db, { ...row, status: 'processing', process_id, updated_at: new Date((deps.now ?? Date.now)()).toISOString() });
+      const updated_at = new Date((deps.now ?? Date.now)()).toISOString();
+      try {
+        const process_id = await deps.api.uploadInvoice(row.shipment_id, pdf);
+        upsertUpload(deps.db, { ...row, status: 'processing', process_id, updated_at });
+      } catch (e) {
+        // bol refused this shipment (4xx): mark it, carry on with the others
+        // ReadOnlyError is a 403 too, but must abort the rest
+        if (!isBolClientError(e) || e instanceof ReadOnlyError) throw e;
+        console.error(`upload ${row.shipment_id}:`, e.message);
+        upsertUpload(deps.db, { ...row, status: 'failed', updated_at });
+      }
     }
   } finally {
     refreshPolling(deps, invoiceId);

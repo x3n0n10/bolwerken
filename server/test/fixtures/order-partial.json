@@ -1,7 +1,7 @@
 {"orderId":"1000003","orderPlacedDateTime":"2026-11-03T12:00:00+01:00",
  "shipmentDetails":{"firstName":"Anna","surname":"de Vries","streetName":"Proefweg","houseNumber":"7","zipCode":"9999ZZ","city":"Groningen","countryCode":"NL"},
  "orderItems":[
-  {"orderItemId":"OI1","quantity":1,"quantityShipped":1,"quantityCancelled":0,"unitPrice":10.00,"product":{"ean":"8712345678901","title":"Product een"}},
-  {"orderItemId":"OI2","quantity":1,"quantityShipped":0,"quantityCancelled":1,"unitPrice":20.00,"product":{"ean":"8712345678902","title":"Product twee"}},
-  {"orderItemId":"OI3","quantity":1,"quantityShipped":0,"quantityCancelled":0,"unitPrice":30.00,"product":{"ean":"8712345678903","title":"Product drie"}},
-  {"orderItemId":"OI4","quantity":1,"quantityShipped":1,"quantityCancelled":0,"unitPrice":5.50,"product":{"ean":"8712345678904","title":"Product vier"}}]}
+  {"orderItemId":"OI1","quantity":1,"quantityShipped":1,"quantityCancelled":0,"unitPrice":10.00,"totalPrice":10.00,"product":{"ean":"8712345678901","title":"Product een"}},
+  {"orderItemId":"OI2","quantity":1,"quantityShipped":0,"quantityCancelled":1,"unitPrice":20.00,"totalPrice":20.00,"product":{"ean":"8712345678902","title":"Product twee"}},
+  {"orderItemId":"OI3","quantity":1,"quantityShipped":0,"quantityCancelled":0,"unitPrice":30.00,"totalPrice":30.00,"product":{"ean":"8712345678903","title":"Product drie"}},
+  {"orderItemId":"OI4","quantity":1,"quantityShipped":1,"quantityCancelled":0,"unitPrice":5.50,"totalPrice":5.50,"product":{"ean":"8712345678904","title":"Product vier"}}]}

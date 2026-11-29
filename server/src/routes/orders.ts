@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { unshippedCount } from '../bol/api.ts';
+import { normalizeOrderId, ORDER_ID_RE, unshippedCount } from '../bol/api.ts';
 import type { InvoiceRequest } from '../bol/types.ts';
 import type { Db } from '../db.ts';
 import type { Services } from '../app.ts';
@@ -23,8 +23,8 @@ export function ordersRouter({ db, api, thumbs, snapshots }: Pick<Services, 'api
   });
 
   r.get('/orders/:orderId', async (req, res) => {
-    const orderId = req.params.orderId.trim();
-    if (!/^\d{6,20}$/.test(orderId)) { res.status(400).json({ error: 'Ongeldig bestelnummer' }); return; }
+    const orderId = normalizeOrderId(req.params.orderId);
+    if (!ORDER_ID_RE.test(orderId)) { res.status(400).json({ error: 'Ongeldig bestelnummer' }); return; }
     const order = await api.getOrder(orderId);
     const snap = snapshots.put(order, await thumbs.getMany(order.items.map((i) => i.ean)));
     const { id: _id, createdAt: _c, ...rest } = snap;

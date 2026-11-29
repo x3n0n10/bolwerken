@@ -9,6 +9,10 @@ test('loadConfig defaults', () => {
   assert.deepEqual([c.readOnly, c.bolDemo, c.tz, c.dataDir, c.invoicesDir, c.port],
     [false, false, 'Europe/Amsterdam', '/data', '/invoices', 3000]);
 });
+test('invalid TZ throws, message names TZ', () => {
+  assert.throws(() => loadConfig({ ...base, TZ: 'Mars/Olympus' }), /TZ/);
+  assert.equal(loadConfig({ ...base, TZ: 'UTC' }).tz, 'UTC');
+});
 test('READ_ONLY accepts true/1/yes', () => {
   for (const v of ['true', '1', 'yes']) assert.equal(loadConfig({ ...base, READ_ONLY: v }).readOnly, true);
 });

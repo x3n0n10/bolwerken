@@ -63,6 +63,17 @@ test('PUT: colliding nextNumber -> 409 and nothing saved', async () => {
   t.close();
 });
 
+test('PUT: format change that maps to an existing PDF file name -> 409', async () => {
+  const t = setup();
+  assert.equal((await t.json('PUT', '/api/settings', { numberFormat: 'F/{NUMBER:4}' })).status, 200);
+  t.insertInvoice('F/0001');
+  const r = await t.json('PUT', '/api/settings', { numberFormat: 'F-{NUMBER:4}' });
+  assert.equal(r.status, 409);
+  assert.equal(getSettings(t.db).numberFormat, 'F/{NUMBER:4}');
+  assert.equal((await t.json('PUT', '/api/settings', { numberFormat: 'F-{NUMBER:4}', nextNumber: 2 })).status, 200);
+  t.close();
+});
+
 test('PUT: valid change saved and counter set; GET reflects it', async () => {
   const t = setup();
   const r = await t.json('PUT', '/api/settings', { numberFormat: 'F{NUMBER:3}', nextNumber: 42 });

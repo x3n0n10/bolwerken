@@ -1,6 +1,6 @@
 import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, Snapshot } from '../bol/types.ts';
-import { invoiceTotals, lineTotal, VAT_PERCENT, type Cents } from '../money.ts';
+import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT, type Cents } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
 import { invoiceableItems, latestShipDate } from '../bol/api.ts';
 
@@ -33,7 +33,7 @@ const meta = (i: InvoiceInput, items: OrderItem[]) => {
 
 const parties = (i: InvoiceInput, items: OrderItem[]) => {
   const c = i.snapshot.customer;
-  const addr = lines([c.company, c.vatNumber && `BTW: ${c.vatNumber}`, (c.company ? 'T.a.v. ' : '') + c.name, c.street,
+  const addr = lines([c.company, c.vatNumber && `BTW: ${c.vatNumber}`, c.company && c.name ? `T.a.v. ${c.name}` : c.name, c.street,
     `${c.postalCode} ${c.city}`.trim(), c.countryCode !== 'NL' && c.countryCode]);
   return `<section class="parties"><div class="customer">${addr}</div>${meta(i, items)}</section>`;
 };
@@ -43,7 +43,7 @@ const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
     `<tr><td class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ''}</td><td>${esc(r.title)}</td><td>${esc(r.ean)}</td>` +
     `<td class="n">${r.qty}</td><td class="n">${r.price}</td><td class="n">${r.total}</td></tr>`;
   const body = items.map((it) => row({ thumb: i.snapshot.thumbnails[it.ean], title: it.title, ean: it.ean, qty: String(it.quantityShipped),
-    price: formatEuro(it.unitPrice), total: formatEuro(lineTotal({ quantity: it.quantityShipped, unitPrice: it.unitPrice })) }));
+    price: formatEuro(shownUnitPrice(it)) + (isDiscounted(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
   if (i.shippingCost && i.shippingCost > 0) body.push(row({ title: 'Verzendkosten', ean: '', qty: '1', price: formatEuro(i.shippingCost), total: formatEuro(i.shippingCost) }));
   return `<table class="items"><thead><tr><th></th><th>Artikel</th><th>EAN</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}</tbody></table>`;
 };
@@ -77,6 +77,7 @@ table{width:100%;border-collapse:collapse}
 .items td{padding:2mm;border-bottom:1px solid #e3e3e3;vertical-align:middle}
 .items tr{break-inside:avoid}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:7.5pt;color:#777}
 .thumb{width:12mm}.thumb img{display:block;max-width:10mm;max-height:10mm}
 .totals{width:75mm;margin:4mm 0 0 auto;break-inside:avoid}.totals td{padding:1mm 2mm}
 .grand td{font-weight:700;border-top:2px solid ${accent};color:${accent};font-size:11pt}

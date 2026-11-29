@@ -5,6 +5,8 @@ export class BolError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
+// bol refused the request itself (4xx), as opposed to an outage or network error.
+export const isBolClientError = (e: unknown): e is BolError => e instanceof BolError && e.status >= 400 && e.status < 500;
 export class ReadOnlyError extends BolError {
   constructor() { super(403, 'Alleen-lezen modus: schrijven naar bol is uitgeschakeld'); }
 }

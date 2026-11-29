@@ -9,7 +9,7 @@ import type { Snapshot } from './bol/types.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals, type Cents } from './money.ts';
-import { peekNextNumber, setNextValue } from './numbering.ts';
+import { fileStem, peekNextNumber, setNextValue } from './numbering.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
 export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots'>;
@@ -20,6 +20,7 @@ export class SettingsIncompleteError extends Error {}
 export class InvoiceNotFoundError extends Error {}
 export class NoShipmentsError extends Error {}
 export class PdfTooLargeError extends Error {}
+export class InvoiceFileExistsError extends Error {}
 export class AlreadyInvoicedError extends Error {
   invoiceNumber: string;
   constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
@@ -31,7 +32,7 @@ function snapshotOrThrow(deps: InvoiceDeps, id: string): Snapshot {
   return s;
 }
 
-export const invoiceFileName = (invoiceNumber: string): string => `${invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+export const invoiceFileName = (invoiceNumber: string): string => `${fileStem(invoiceNumber)}.pdf`;
 
 // Stats first so an oversized PDF (maxBytes) is rejected without being read.
 export async function readInvoicePdf({ config }: { config: Config }, invoiceNumber: string, maxBytes = Infinity): Promise<Buffer> {
@@ -87,6 +88,9 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const cand = peekNextNumber(db, settings.numberFormat, now, config.tz);
+    const final = join(config.invoicesDir, invoiceFileName(cand.formatted));
+    // e.g. 'F/0001' after 'F-0001' under an older format: refuse rather than inherit that PDF
+    if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
     const pdf = await renderPdf(deps, settings, snap, cand.formatted, shipping, now, false);
     const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
     let committed = false;
@@ -108,7 +112,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
       if (won) {
         committed = true;
         // COPYFILE_EXCL, not rename: never overwrite an existing file (hard links fail on some volumes)
-        try { await copyFile(tmp, join(config.invoicesDir, invoiceFileName(cand.formatted)), constants.COPYFILE_EXCL); } catch (e) {
+        try { await copyFile(tmp, final, constants.COPYFILE_EXCL); } catch (e) {
           console.error(`invoice ${cand.formatted} is saved in the database but its PDF is still at ${tmp}`);
           throw e;
         }

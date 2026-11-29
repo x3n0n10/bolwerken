@@ -4,10 +4,11 @@ Self-hosted invoice generator for bol.com sellers. It reads your orders through
 the bol API, renders a Dutch invoice PDF (21% VAT, sequential yearly numbering),
 stores it and uploads it back to bol.
 
-- Browse recent orders and pick the items to invoice (partial shipments, cancellations)
-- Dutch invoice PDF, rendered with headless Chromium
-- Yearly invoice counter, configurable number format, logo and fonts
-- Upload to bol with status polling; `READ_ONLY` mode blocks every write
+- Look up an order by its bol order number, or open one from the list of open invoice requests
+- Every shipped item is invoiced (bol discounts included); unshipped and cancelled items are left off
+- Preview the PDF, confirm it, then download or print it and upload it to bol (status polled); `READ_ONLY` mode blocks every write
+- History of all invoices with their upload status
+- Settings: company details, invoice number format and next number, logo, font, accent colour and texts
 - No login of its own: put it behind an authenticating proxy (Pangolin)
 
 ## Quick start

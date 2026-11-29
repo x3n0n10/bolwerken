@@ -19,7 +19,7 @@ let renderer: Renderer;
 before(async () => { renderer = await Renderer.launch(loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', ...process.env })); });
 after(() => renderer.close());
 
-const item = (id: string, shipped: number) => ({ orderItemId: id, ean: '8712345678901', title: 'Voorbeeldproduct', unitPrice: 1299,
+const item = (id: string, shipped: number) => ({ orderItemId: id, ean: '8712345678901', title: 'Voorbeeldproduct', unitPrice: 1299, totalPrice: 1299,
   quantity: 1, quantityShipped: shipped, quantityCancelled: 0, shipDate: '2026-11-04' });
 const orders: Record<string, OrderData> = {
   '1000001': { orderId: '1000001', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
@@ -88,17 +88,17 @@ test('lost counter race -> retries with next number, no leftover temp file', asy
   t.close();
 });
 
-test('final file already exists -> never overwritten; committed row kept, temp PDF kept', async () => {
+test('final file already exists (e.g. older format with / instead of -) -> 409 before the transaction, nothing written', async () => {
   const t = setup(); const id = await t.load('1000001');
   const final = join(t.config.invoicesDir, `${year(t.config.tz)}-0001.pdf`);
   writeFileSync(final, 'old');
   const r = await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
-  assert.equal(r.status, 500);
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /al een PDF met dit factuurnummer/);
   assert.equal(readFileSync(final, 'utf8'), 'old');
-  assert.equal(listInvoices(t.db).length, 1);
-  const tmps = t.files().filter((f) => f.startsWith('.tmp-'));
-  assert.equal(tmps.length, 1);
-  assert.equal(readFileSync(join(t.config.invoicesDir, tmps[0])).subarray(0, 5).toString(), '%PDF-');
+  assert.equal(listInvoices(t.db).length, 0);
+  assert.deepEqual(t.files(), [`${year(t.config.tz)}-0001.pdf`]);
+  assert.equal(t.next(), 1);
   t.close();
 });
 
@@ -139,11 +139,14 @@ test('incomplete company settings -> 422 on confirm, preview still works', async
   t.close();
 });
 
-test('GET /api/orders/" 12ab " -> 400; unknown -> 404 Dutch message', async () => {
+test('GET /api/orders/" 12ab " -> 400; unknown -> 404 Dutch message; alphanumeric ids accepted', async () => {
   const t = setup();
-  const bad = await fetch(`${t.base}/api/orders/${encodeURIComponent(' 12ab ')}`);
-  assert.equal(bad.status, 400);
-  assert.equal((await bad.json()).error, 'Ongeldig bestelnummer');
+  for (const id of [' 12ab ', '1234-5678']) {
+    const bad = await fetch(`${t.base}/api/orders/${encodeURIComponent(id)}`);
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error, 'Ongeldig bestelnummer');
+  }
+  assert.equal((await fetch(`${t.base}/api/orders/A2K8290LP8`)).status, 404);
   const nf = await fetch(`${t.base}/api/orders/9999999`);
   assert.equal(nf.status, 404);
   assert.equal((await nf.json()).error, 'Bestelling niet gevonden of ouder dan 3 maanden');

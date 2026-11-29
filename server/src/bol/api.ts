@@ -8,9 +8,12 @@ type Party = { firstName?: string; surname?: string; company?: string; vatNumber
   zipCode?: string; city?: string; countryCode?: string };
 type RawOrder = { orderId: string; orderPlacedDateTime: string; billingDetails?: Party; shipmentDetails?: Party;
   orderItems: { orderItemId: string; quantity: number; quantityShipped: number; quantityCancelled: number;
-    unitPrice: number; product?: { ean: string; title: string } }[] };
+    unitPrice: number; totalPrice: number; product?: { ean: string; title: string } }[] };
 type RawShipments = { shipments?: { shipmentId: string; shipmentDateTime?: string; shipmentItems?: { orderItemId: string }[] }[] };
 type RawRequest = { orderId: string; shipmentId: string; status: string; statusTransitions?: { statusDateTime: string }[] };
+
+export const ORDER_ID_RE = /^[A-Za-z0-9]{6,20}$/;
+export const normalizeOrderId = (s: string): string => s.replace(/\s+/g, '');
 
 // Earliest (dir -1) or latest (dir 1) of ISO timestamps; undefined when empty.
 const extremeIso = (dates: string[], dir: 1 | -1): string | undefined =>
@@ -49,7 +52,7 @@ export class BolApi {
         .map((x) => x.shipmentDateTime).filter((d): d is string => !!d);
       const item: OrderItem = {
         orderItemId: i.orderItemId, ean: i.product?.ean ?? '', title: i.product?.title ?? '',
-        unitPrice: Math.round(i.unitPrice * 100), quantity: i.quantity,
+        unitPrice: Math.round(i.unitPrice * 100), totalPrice: Math.round(i.totalPrice * 100), quantity: i.quantity,
         quantityShipped: i.quantityShipped, quantityCancelled: i.quantityCancelled,
       };
       // an item split over several shipments gets the latest date
