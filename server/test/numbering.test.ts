@@ -27,6 +27,7 @@ test('validateFormat', () => {
   assert.match(validateFormat('F{NUMBER:11}')!, /NUMBER/);
   assert.match(validateFormat('{FOO}{NUMBER:4}')!, /FOO/);
   assert.match(validateFormat('{NUMBER:4}{')!, /teken/);
+  for (const f of ['F{YYYY}{YYYY}-{NUMBER:4}', '{YY}{YY}{NUMBER:4}', '{YYYY}-{YY}-{NUMBER:4}']) assert.match(validateFormat(f)!, /jaartal/);
   assert.equal(validateFormat('F{YYYY}/{NUMBER:4}'), null);
   assert.equal(validateFormat('{YY}_{NUMBER:10}'), null);
 });

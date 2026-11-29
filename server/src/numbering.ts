@@ -14,13 +14,15 @@ const yearOf = (date: Date, tz: string) => {
 function parseFormat(format: string): Token[] | { error: string } {
   const tokens: Token[] = [];
   let numbers = 0;
+  let years = 0;
   for (const t of format.split(/(\{[^{}]*\})/).filter(Boolean)) {
     if (!/^\{[^{}]*\}$/.test(t)) {
       if (!LITERAL.test(t)) return { error: 'Ongeldig teken in het nummerformaat: alleen letters, cijfers, _, / en - zijn toegestaan.' };
       tokens.push(t);
-    } else if (t === '{YYYY}') tokens.push({ year: 4 });
-    else if (t === '{YY}') tokens.push({ year: 2 });
-    else {
+    } else if (t === '{YYYY}' || t === '{YY}') {
+      if (++years > 1) return { error: 'Het formaat mag maar één jaartal ({YYYY} of {YY}) bevatten.' };
+      tokens.push({ year: t === '{YYYY}' ? 4 : 2 });
+    } else {
       const m = /^\{NUMBER:(\d+)\}$/.exec(t);
       if (!m) return { error: `Onbekende plaatshouder ${t}.` };
       if (+m[1] < 1 || +m[1] > 10) return { error: '{NUMBER:n} vereist n tussen 1 en 10.' };
