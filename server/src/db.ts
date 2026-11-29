@@ -23,7 +23,7 @@ export type UploadRow = {
   process_id: string | null; updated_at: string;
 };
 
-const DEFAULTS: Settings = {
+export const DEFAULTS: Settings = {
   companyName: '', street: '', postalCode: '', city: '', kvk: '', btw: '', iban: '', email: '',
   extraLines: [], logoFile: null, font: 'inter', customFontFile: null, accentColor: '#1f4e79',
   headerText: '', paymentLine: 'Betaald via bol.com', thankYouText: 'Hartelijk dank voor uw aankoop.',

@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderInvoiceHtml } from '../src/render/template.ts';
+import { computeTotals } from '../src/money.ts';
+import { formatEuro } from '../src/format.ts';
+import type { Snapshot } from '../src/bol/types.ts';
+import type { Settings } from '../src/db.ts';
+
+const settings: Settings = {
+  companyName: 'Voorbeeld BV', street: 'Teststraat 1', postalCode: '1234 AB', city: 'Teststad',
+  kvk: '12345678', btw: 'NL123456789B01', iban: 'NL00TEST0123456789', email: 'info@example.com',
+  extraLines: ['Open ma-vr'], logoFile: null, font: 'inter', customFontFile: null, accentColor: '#1f4e79',
+  headerText: 'Header tekst', paymentLine: 'Betaald via bol.com', thankYouText: 'Dank u wel', closingText: 'Groet,',
+  signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', numberFormat: '{YYYY}-{NUMBER:4}',
+};
+const snap: Snapshot = {
+  id: 's1', createdAt: 0, orderId: 'A000TEST', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], shippingCost: null,
+  customer: { name: 'Jan Jansen', street: 'Klantlaan 2', postalCode: '5678 CD', city: "'s-Hertogenbosch", countryCode: 'NL' },
+  items: [
+    { orderItemId: '1', ean: '1111111111111', title: 'Widget Müller', unitPrice: 1000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
+    { orderItemId: '2', ean: '2222222222222', title: 'Cancelled thing', unitPrice: 500, quantity: 1, quantityShipped: 0, quantityCancelled: 1 },
+  ],
+  thumbnails: {},
+};
+const render = (o: { snapshot?: Partial<Snapshot>; settings?: Partial<Settings>; shippingCost?: number | null; preview?: boolean } = {}) =>
+  renderInvoiceHtml({
+    snapshot: { ...snap, ...o.snapshot }, settings: { ...settings, ...o.settings }, fontCss: '', logoDataUri: null,
+    invoiceNumber: '2026-0001', invoiceDate: new Date('2026-11-05T12:00:00Z'), tz: 'Europe/Amsterdam',
+    shippingCost: o.shippingCost ?? null, preview: o.preview ?? false,
+  });
+
+test('escapes customer text', () => {
+  const h = render({ snapshot: { customer: { ...snap.customer, name: '<script>x</script> & Co' } } });
+  assert.ok(h.includes('&lt;script&gt;') && h.includes('&amp; Co') && !h.includes('<script>x'));
+});
+test('keeps apostrophes and diacritics readable', () => {
+  const h = render();
+  assert.ok(h.includes('&#39;s-Hertogenbosch'));
+  assert.ok(h.includes('Müller'));
+});
+test('escapes attribute values', () => {
+  const h = render({ snapshot: { thumbnails: { '1111111111111': 'data:x" onerror="y' } } });
+  assert.ok(h.includes('&quot; onerror=&quot;y') && !h.includes('" onerror="'));
+});
+test('T.a.v. only with company', () => {
+  assert.ok(!render().includes('T.a.v.'));
+  const h = render({ snapshot: { customer: { ...snap.customer, company: 'Klant BV', vatNumber: 'NL999' } } });
+  assert.ok(h.includes('Klant BV') && h.includes('BTW: NL999') && h.includes('T.a.v. Jan Jansen'));
+});
+test('only shipped quantities listed; cancelled items absent', () => {
+  const h = render();
+  assert.ok(!h.includes('Cancelled thing') && h.includes('Widget Müller'));
+  assert.ok(h.includes(formatEuro(2000)));
+});
+test('totals match computeTotals incl. shipping', () => {
+  const h = render({ shippingCost: 495 });
+  const t = computeTotals([{ quantity: 2, unitPrice: 1000 }], 495);
+  for (const c of [t.subtotal, t.vat, t.total, 495]) assert.ok(h.includes(formatEuro(c)));
+  assert.ok(h.includes('Verzendkosten') && !render().includes('Verzendkosten'));
+});
+test('preview flag adds VOORBEELD, final does not', () => {
+  assert.ok(render({ preview: true }).includes('VOORBEELD'));
+  assert.ok(!render().includes('VOORBEELD'));
+});
+test('empty company fields produce no empty lines/labels', () => {
+  const h = render({ settings: { kvk: '', btw: '', iban: '', email: '', extraLines: [] } });
+  for (const l of ['KVK', 'BTW:', 'IBAN']) assert.ok(!h.includes(l), l);
+  assert.ok(render().includes('KVK: 12345678'));
+});
+test('bad accent colour falls back to default', () => {
+  assert.ok(!render({ settings: { accentColor: 'red;}</style>' } }).includes('red;}'));
+  assert.ok(render({ settings: { accentColor: '#aabbcc' } }).includes('#aabbcc'));
+});
+test('same input → identical output', () => assert.equal(render(), render()));

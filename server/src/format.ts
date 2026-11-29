@@ -7,6 +7,8 @@ const dateFmts = new Map<string, Intl.DateTimeFormat>();
 export const formatEuro = (c: Cents): string => euro.format(c / 100);
 
 export function formatDate(isoOrDate: string | Date, tz: string): string {
+  // A bare calendar date must not shift with the timezone.
+  if (typeof isoOrDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) { isoOrDate = `${isoOrDate}T12:00:00Z`; tz = 'UTC'; }
   let f = dateFmts.get(tz);
   if (!f) dateFmts.set(tz, (f = new Intl.DateTimeFormat('nl-NL', { timeZone: tz, day: 'numeric', month: 'numeric', year: 'numeric' })));
   return f.format(new Date(isoOrDate));

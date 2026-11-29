@@ -10,6 +10,11 @@ test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', 
   assert.deepEqual(computeTotals([], null), { total: 0, vat: 0, subtotal: 0 });
 });
 
+test('formatDate: bare date is a calendar date in any tz', () => {
+  assert.equal(formatDate('2026-03-01', 'Pacific/Auckland'), '1-3-2026');
+  assert.equal(formatDate('2026-03-01', 'America/Los_Angeles'), '1-3-2026');
+});
+
 test('formatEuro / formatDate', () => {
   assert.equal(formatEuro(123456), '€\u00a01.234,56');
   assert.equal(formatDate('2026-03-01T12:00:00Z', 'Europe/Amsterdam'), '1-3-2026');
