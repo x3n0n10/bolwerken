@@ -40,7 +40,7 @@ export function createApp({ config, db, api, renderer, thumbs, snapshots, assets
     }
   });
 
-  app.get('/api/config', (_req, res) => { res.json({ readOnly: config.readOnly, demo: config.bolDemo }); });
+  app.get('/api/config', (_req, res) => { res.json({ readOnly: config.readOnly, demo: config.bolDemo, tz: config.tz }); });
 
   app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets }), ordersRouter({ db, api, thumbs, snapshots }), invoicesRouter({ config, db, renderer, assets, snapshots }), uploadsRouter({ config, db, api }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });

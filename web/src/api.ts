@@ -1,0 +1,54 @@
+import type { Cents } from '../../server/src/money.ts';
+import type { InvoiceRequest, Snapshot } from '../../server/src/bol/types.ts';
+import type { listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.name = 'ApiError'; this.status = status; }
+}
+
+export type OpenRequest = InvoiceRequest & { invoiceNumber?: string };
+export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'createdAt'>; existingInvoice: string | null; unshippedCount: number };
+export type InvoiceListItem = ReturnType<typeof listInvoices>[number];
+export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[] };
+export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[]; next: { value: number; formatted: string } };
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(`/api${path}`, init).catch((e) => {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, 'Geen verbinding met de server');
+  });
+  if (res.ok) return res;
+  let message = `Er ging iets mis (${res.status})`;
+  try {
+    const body = await res.json();
+    if (typeof body?.error === 'string') message = body.error;
+  } catch { /* not JSON: keep the generic message */ }
+  throw new ApiError(res.status, message);
+}
+
+const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await send(path, init)).json();
+const post = (body: unknown, method = 'POST'): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const num = encodeURIComponent;
+
+export const getConfig = () => json<{ readOnly: boolean; demo: boolean; tz: string }>('/config');
+export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenRequest[]>(`/requests${refresh ? '?refresh=1' : ''}`, { signal });
+export const getOrder = (id: string, signal?: AbortSignal) => json<OrderView>(`/orders/${num(id.replace(/\s+/g, ''))}`, { signal });
+export const preview = async (snapshotId: string, shippingCost: Cents | null): Promise<Blob> =>
+  (await send(`/snapshots/${num(snapshotId)}/preview`, post({ shippingCost }))).blob();
+export const confirm = (snapshotId: string, shippingCost: Cents | null) =>
+  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, post({ shippingCost }));
+export const getInvoices = () => json<InvoiceListItem[]>('/invoices');
+export const getInvoice = (n: string) => json<InvoiceDetail>(`/invoices/${num(n)}`);
+export const upload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload`, { method: 'POST' });
+export const refreshUpload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload/refresh`, { method: 'POST' });
+export const getSettings = () => json<SettingsView>('/settings');
+export const saveSettings = (patch: Partial<Settings> & { nextNumber?: number }) =>
+  json<SettingsView>('/settings', post(patch, 'PUT'));
+export const numberExample = (format: string, next?: number) =>
+  json<{ formatted: string }>(`/settings/number-example?format=${num(format)}${next === undefined ? '' : `&next=${next}`}`);
+const file = <T>(path: string, f: File) => json<T>(path, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
+export const uploadLogo = (f: File) => file<{ ok: true }>('/settings/logo', f);
+export const uploadFont = (f: File) => file<{ ok: true }>('/settings/font', f);
+export const samplePreview = async (settings: Partial<Settings> & { nextNumber?: number }): Promise<Blob> =>
+  (await send('/settings/sample-preview', post(settings))).blob();

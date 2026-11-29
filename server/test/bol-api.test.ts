@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { BolApi, invoiceableItems, latestShipDate } from '../src/bol/api.ts';
 import type { BolClient } from '../src/bol/client.ts';
 
-const fx = (n: string) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), 'utf8'));
+import { fx } from './fixtures.ts';
 type Init = { query: Record<string, string>; body?: FormData; contentType?: string };
 type Handler = (init: Init) => unknown;
 function fake(routes: Record<string, unknown | Handler>) {

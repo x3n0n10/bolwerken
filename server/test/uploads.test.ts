@@ -169,7 +169,7 @@ test('POST upload and refresh -> 202 with rows; GET /api/config', async () => {
       assert.deepEqual(body.uploads.map((u) => u.shipment_id), ['S1', 'S2']);
     }
     assert.deepEqual(t.uploaded, []);
-    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: false, demo: false });
+    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: false, demo: false, tz: 'Europe/Amsterdam' });
   } finally { s.close(); }
 });
 
@@ -181,7 +181,7 @@ test('READ_ONLY -> 403 and no uploadInvoice call', async () => {
     assert.equal(r.status, 403);
     assert.deepEqual(await r.json(), { error: 'Alleen-lezen modus: uploaden staat uit' });
     assert.deepEqual(t.uploaded, []);
-    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: true, demo: false });
+    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: true, demo: false, tz: 'Europe/Amsterdam' });
   } finally { s.close(); }
 });
 
