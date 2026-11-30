@@ -38,7 +38,7 @@ export default function Home() {
       <div className="-mt-6 rounded-t-[28px] bg-bg">
         <section className="page space-y-3 pt-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Open factuurverzoeken</h2>
+            <h2 className="eyebrow">Open factuurverzoeken</h2>
             <button className="grid h-11 w-11 place-items-center rounded-full text-tint disabled:opacity-50" aria-label="Vernieuwen" onClick={() => load(true)} disabled={loading}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
             </button>

@@ -11,9 +11,10 @@ const Field = ({ label, children, hint }: { label: string; children: ReactNode; 
   <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-muted"><Bol>{hint}</Bol></span>}</label>
 );
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="card space-y-3"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>
+  <section><h2 className="eyebrow mb-1 px-4">{title}</h2><div className="group space-y-3 p-4">{children}</div></section>
 );
 
+const FILE = 'block max-w-full text-sm text-muted file:mr-3 file:min-h-[44px] file:rounded-full file:border-0 file:bg-tint/10 file:px-4 file:font-medium file:text-tint';
 type Text = (typeof TEXT_KEYS)[number];
 const COMPANY: [Text, string, boolean][] = [['companyName', 'Bedrijfsnaam', true], ['street', 'Straat en huisnummer', true], ['postalCode', 'Postcode', true],
   ['city', 'Plaats', true], ['kvk', 'KVK-nummer', true], ['btw', 'BTW-nummer', true], ['iban', 'IBAN', false], ['email', 'E-mail', false]];
@@ -64,8 +65,8 @@ function Form({ view }: { view: SettingsView }) {
   });
 
   return (
-    <form className="space-y-4 pb-20 sm:pb-0" onSubmit={(e) => { e.preventDefault(); if (!tooManyLines) save(); }}>
-      <h1 className="text-xl font-semibold">Instellingen</h1>
+    <form className="space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!tooManyLines) save(); }}>
+      <h1 className="title">Instellingen</h1>
       <p className="note-info">Wijzigingen gelden alleen voor nieuwe facturen. Bestaande facturen blijven ongewijzigd.</p>
 
       <Section title="Bedrijf">
@@ -82,7 +83,7 @@ function Form({ view }: { view: SettingsView }) {
 
       <Section title="Logo">
         <p className="text-muted">{s.logoFile ? 'Er is een logo ingesteld.' : 'Nog geen logo.'} PNG, JPEG of SVG, maximaal 1 MB.</p>
-        <input type="file" aria-label="Logo kiezen" accept="image/png,image/jpeg,image/svg+xml" disabled={busy}
+        <input type="file" className={FILE} aria-label="Logo kiezen" accept="image/png,image/jpeg,image/svg+xml" disabled={busy}
           onChange={pick(uploadLogo, 'Logo geüpload')} />
         {s.logoFile && <button type="button" className="btn-secondary" disabled={busy}
           onClick={() => run(() => files(deleteLogo, 'Logo verwijderd'))}>Logo verwijderen</button>}
@@ -96,13 +97,13 @@ function Form({ view }: { view: SettingsView }) {
           </select>
         </Field>
         <Field label="Eigen lettertype uploaden" hint="TTF, OTF of WOFF2, maximaal 2 MB.">
-          <input type="file" accept=".ttf,.otf,.woff2" disabled={busy}
+          <input type="file" className={FILE} accept=".ttf,.otf,.woff2" disabled={busy}
             onChange={pick(uploadFont, 'Lettertype geüpload', true)} />
         </Field>
       </Section>
 
       <Section title="Kleur">
-        <Field label="Accentkleur"><input type="color" className="h-11 w-20 rounded border border-sep" value={s.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></Field>
+        <Field label="Accentkleur"><input type="color" className="h-11 w-20 rounded border border-sep bg-bg" value={s.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></Field>
       </Section>
 
       <Section title="Teksten">
@@ -122,7 +123,7 @@ function Form({ view }: { view: SettingsView }) {
       </Section>
 
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-ok' : 'text-err'}><Bol>{msg.text}</Bol></p>}
-      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-sep bg-card p-3 sm:static sm:border-0 sm:p-0">
+      <div className="max-md:glass fixed inset-x-[14px] bottom-[var(--tabbar-space)] z-10 flex gap-2 rounded-full p-2 md:static md:p-0">
         <button type="button" className="btn-secondary" disabled={busy || tooManyLines} onClick={() => run(async () => setPdf(await samplePreview(body())))}>Voorbeeld bekijken</button>
         <button type="submit" className="btn-primary" disabled={busy}>Opslaan</button>
       </div>

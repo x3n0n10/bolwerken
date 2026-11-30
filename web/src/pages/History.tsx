@@ -24,25 +24,30 @@ export default function History() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Historie</h1>
-      <input type="search" aria-label="Zoeken" placeholder="Zoek op nummer, datum, bestelling, klant of bedrag" value={q} onChange={(e) => setQ(e.target.value)}
-        className="field" />
+      <h1 className="title">Historie</h1>
+      <div className="relative">
+        <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input type="search" aria-label="Zoeken" placeholder="Zoek op nummer, datum, bestelling, klant of bedrag" value={q} onChange={(e) => setQ(e.target.value)}
+          className="field pl-11" />
+      </div>
       {loading && <p aria-live="polite" className="text-muted">Laden…</p>}
       {error && <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="underline" onClick={reload}>Opnieuw</button></p>}
       {data && !rows.length && <p className="text-muted">Nog geen facturen.</p>}
       {data && rows.length > 0 && !shown.length && <p className="text-muted">Geen facturen gevonden.</p>}
       {shown.length > 0 && (
-        <div>
-          <div aria-hidden className={`hidden border-b border-sep px-4 pb-2 text-sm text-muted ${GRID}`}>
+        <div className="group sm:card sm:p-0">
+          <div aria-hidden className={`hidden border-b border-sep px-4 py-2 text-sm text-muted ${GRID}`}>
             <span>Factuur</span><span>Datum</span><span>Bestelling</span><span>Klant</span><span className="text-right">Totaal</span><span>Status</span>
           </div>
-          <ul className="space-y-2 sm:space-y-0">
+          <ul>
             {shown.map((r) => {
               const [label, cls] = uploadStatus(r.uploadStatus);
               return (
-                <li key={r.id}>
+                <li key={r.id} className="border-t border-sep first:border-0">
                   <Link to={invoicePath(r.invoice_number)} viewTransition
-                    className={`card flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:px-4 sm:py-2 sm:shadow-none sm:hover:bg-tint/5 ${GRID}`}>
+                    className={`row flex-wrap justify-between gap-x-3 py-3 sm:py-2 sm:hover:bg-sep/40 ${GRID}`}>
                     <span className="font-medium">{r.invoice_number}</span>
                     <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.date}</span>
                     <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.order_number}</span>
