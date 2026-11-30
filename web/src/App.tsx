@@ -16,10 +16,11 @@ export default function App() {
   return (
     <>
       <header className="border-b border-slate-200 bg-white">
-        <nav className="mx-auto flex max-w-3xl items-center gap-2 px-4">
-          <Link to="/" className="mr-auto flex min-h-[44px] items-center text-lg font-semibold"><Bol>Bolwerken</Bol></Link>
-          <Link to="/historie" className="flex min-h-[44px] items-center px-2 text-blue-700">Historie</Link>
-          <Link to="/instellingen" className="flex min-h-[44px] items-center px-2 text-blue-700">Instellingen</Link>
+        <nav className="mx-auto flex max-w-3xl items-center gap-0.5 px-4 sm:gap-2">
+          <Link to="/" className="mr-auto flex min-h-[44px] items-center text-base font-semibold sm:text-lg"><Bol>Bolwerken</Bol></Link>
+          <Link to="/" className="nav-link">Start</Link>
+          <Link to="/historie" className="nav-link">Historie</Link>
+          <Link to="/instellingen" className="nav-link">Instellingen</Link>
         </nav>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">
