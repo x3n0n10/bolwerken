@@ -214,6 +214,16 @@ test('requests: one row per order, earliest requestedAt kept', async () => {
   t.close();
 });
 
+test('requests: orders outside the 3-month index window are left out', async () => {
+  const t = setup();
+  const real = api.listInvoiceRequests;
+  api.listInvoiceRequests = async () => [...await real(), { orderId: '9999999', shipmentId: 'S9', status: 'OPEN', requestedAt: '2026-11-04T00:00:00Z' }];
+  try {
+    const reqs = await (await fetch(`${t.base}/api/requests`)).json();
+    assert.deepEqual(reqs.map((r: { orderId: string }) => r.orderId), ['1000001']);
+  } finally { api.listInvoiceRequests = real; t.close(); }
+});
+
 test('preview shows the same number and writes nothing', async () => {
   let html = '';
   const t = setup((real) => async (h) => { html = h; return real(h); }); const id = await t.load('1000001');

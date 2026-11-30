@@ -39,24 +39,36 @@ export function upsertOrders(db: Db, orders: { orderId: string; placedAt: string
   });
 }
 
+// First day of the 90-day window bol serves orders for.
+const windowStart = (day: string): string => addDays(day, -89);
+
 // Resuming one day before `last` must still fit in the 90-day window, else coverage restarts.
-const isGap = (last: string, today: string): boolean => addDays(last, -1) < addDays(today, -89);
+const isGap = (last: string, today: string): boolean => addDays(last, -1) < windowStart(today);
 
 const max = (a: string, b: string): string => (a > b ? a : b);
 
 export function daysToSync(db: Db, today: string): string[] {
   const last = getMeta(db, 'last_synced_day');
-  const floor = addDays(today, -89); // never exceed the 90-day window
+  const floor = windowStart(today); // never exceed the 90-day window
   const start = last !== null && !isGap(last, today) ? addDays(last, -1) : floor;
   const days: string[] = [];
   for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
   return days;
 }
 
+// Orders bol still serves: placed within the 90-day window of the last sync. Before the first sync nothing can be ruled out.
+export function processableOrders(db: Db, orderIds: string[]): Set<string> {
+  const last = getMeta(db, 'last_synced_day');
+  if (last === null) return new Set(orderIds);
+  const rows = db.prepare(`SELECT order_id FROM order_index WHERE day >= ? AND order_id IN (${orderIds.map(() => '?').join(',')})`)
+    .all(windowStart(last), ...orderIds) as { order_id: string }[];
+  return new Set(rows.map((r) => r.order_id));
+}
+
 export function markSynced(db: Db, today: string): void {
   transaction(db, () => {
     const last = getMeta(db, 'last_synced_day');
-    const start = addDays(today, -89);
+    const start = windowStart(today);
     if (getMeta(db, 'coverage_start') === null) setMeta(db, 'coverage_start', start);
     else if (last !== null && isGap(last, today)) {
       setMeta(db, 'coverage_start', start);

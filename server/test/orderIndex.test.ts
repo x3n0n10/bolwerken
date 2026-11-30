@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.ts';
 import {
-  addDays, upsertOrders, daysToSync, markSynced, numberingState, setOffset, orderSequence,
+  addDays, processableOrders, upsertOrders, daysToSync, markSynced, numberingState, setOffset, orderSequence,
   IndexNotReadyError, OrderTooOldError, OffsetMissingError, OrderNotIndexedError,
 } from '../src/orderIndex.ts';
 
@@ -122,4 +122,12 @@ test('re-upsert updates placed_at and day', () => {
   up(db, ['A', '2027-02-03T10:00:00Z']);
   assert.equal(orderSequence(db, 'A').sequence, 2);
   assert.equal((db.prepare('SELECT day FROM order_index WHERE order_id = ?').get('A') as { day: string }).day, '2027-02-03');
+});
+
+test('processableOrders: only indexed orders within 90 days of the last sync; everything before the first sync', () => {
+  const db = openDb(':memory:');
+  assert.deepEqual([...processableOrders(db, ['A', 'B'])], ['A', 'B']);
+  up(db, ['IN', '2026-09-02T10:00:00Z'], ['OLD', '2026-09-01T10:00:00Z']);
+  markSynced(db, '2026-11-30');
+  assert.deepEqual([...processableOrders(db, ['IN', 'OLD', 'MISSING'])], ['IN']);
 });
