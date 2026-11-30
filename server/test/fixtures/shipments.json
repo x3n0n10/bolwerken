@@ -1,0 +1,3 @@
+{"shipments":[
+ {"shipmentId":"S1","shipmentDateTime":"2026-11-04T08:00:00+01:00","shipmentItems":[{"orderItemId":"OI1","orderId":"1000003"}]},
+ {"shipmentId":"S2","shipmentDateTime":"2026-11-06T08:00:00+01:00","shipmentItems":[{"orderItemId":"OI4","orderId":"1000003"}]}]}

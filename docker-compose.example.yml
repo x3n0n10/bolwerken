@@ -1,0 +1,20 @@
+services:
+  bolwerken:
+    image: ghcr.io/x3n0n10/bolwerken:latest
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./data:/data # chown 1000:1000
+      - ./invoices:/invoices
+    # No ports: reach it through the reverse proxy only.
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true # the network your reverse proxy (or its connector) is on

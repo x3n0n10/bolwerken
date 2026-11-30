@@ -1,0 +1,138 @@
+import { lazy, Suspense, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import { deleteLogo, errorText, getSettings, numberExample, samplePreview, saveSettings, uploadFont, uploadLogo, type SettingsView } from '../api.ts';
+import { useLoad } from '../useLoad.ts';
+import { useTz } from '../tz.ts';
+import { formatDate } from '../../../server/src/format.ts';
+import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
+const PdfView = lazy(() => import('../components/PdfView.tsx'));
+
+const input = 'min-h-[44px] w-full rounded-lg border border-slate-300 px-3';
+const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
+  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-slate-600">{hint}</span>}</label>
+);
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="card space-y-3"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>
+);
+
+type Text = (typeof TEXT_KEYS)[number];
+const COMPANY: [Text, string, boolean][] = [['companyName', 'Bedrijfsnaam', true], ['street', 'Straat en huisnummer', true], ['postalCode', 'Postcode', true],
+  ['city', 'Plaats', true], ['kvk', 'KVK-nummer', true], ['btw', 'BTW-nummer', true], ['iban', 'IBAN', false], ['email', 'E-mail', false]];
+const TEXTS: [Text, string][] = [['headerText', 'Koptekst'], ['paymentLine', 'Betaalregel'], ['thankYouText', 'Bedankt-tekst'],
+  ['closingText', 'Afsluiting'], ['signatureName', 'Ondertekening'], ['footerText', 'Voettekst']];
+
+function Form({ view }: { view: SettingsView }) {
+  const [s, setS] = useState(view.settings);
+  const [fonts, setFonts] = useState(view.fonts);
+  const [example, setExample] = useState<{ formatted?: string; error?: string }>({});
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const tz = useTz();
+  const { coverageStart, offsetYear } = view.numbering;
+  const [ordersBefore, setOrdersBefore] = useState(view.numbering.offset?.toString() ?? '');
+  const [busy, setBusy] = useState(false);
+  const [pdf, setPdf] = useState<Blob | null>(null);
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setS((p) => ({ ...p, [k]: v })); setMsg(null); };
+
+  useEffect(() => {
+    let stale = false;
+    const t = setTimeout(() => numberExample(s.numberFormat).then((r) => !stale && setExample(r), (e) => !stale && setExample({ error: errorText(e) })), 300);
+    return () => { stale = true; clearTimeout(t); };
+  }, [s.numberFormat]);
+
+  const { logoFile: _l, customFontFile: _c, ...writable } = s;
+  const lines = s.extraLines.filter((l) => l.trim());
+  const body = () => ({ ...writable, extraLines: lines });
+  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore), offsetYear }) });
+  const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
+
+  // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
+  const files = async (action: () => Promise<unknown>, text: string, font = false) => {
+    await action();
+    const v = await getSettings();
+    setS((p) => ({ ...p, logoFile: v.settings.logoFile, customFontFile: v.settings.customFontFile, ...(font && { font: v.settings.font }) }));
+    setFonts(v.fonts);
+    setMsg({ ok: true, text });
+  };
+
+  const pick = (upload: (f: File) => Promise<unknown>, text: string, font = false) => (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (f) run(() => files(() => upload(f), text, font));
+  };
+  const tooManyLines = lines.length > 6;
+  const save = () => run(async () => {
+    const v = await saveSettings(saveBody());
+    setS(v.settings); setOrdersBefore(v.numbering.offset?.toString() ?? ''); setMsg({ ok: true, text: 'Opgeslagen' });
+  });
+
+  return (
+    <form className="space-y-4 pb-20 sm:pb-0" onSubmit={(e) => { e.preventDefault(); if (!tooManyLines) save(); }}>
+      <h1 className="text-xl font-semibold">Instellingen</h1>
+      <p className="rounded-lg bg-blue-50 p-3 text-blue-900">Wijzigingen gelden alleen voor nieuwe facturen. Bestaande facturen blijven ongewijzigd.</p>
+
+      <Section title="Bedrijf">
+        {COMPANY.map(([k, label, req]) => (
+          <Field key={k} label={req ? `${label} (verplicht)` : label}>
+            <input className={input} required={req} value={s[k]} onChange={(e) => set(k, e.target.value)} />
+          </Field>
+        ))}
+        <Field label="Extra regels" hint="Maximaal 6 regels, bijvoorbeeld telefoonnummer of website.">
+          <textarea className={`${input} py-2`} rows={3} value={s.extraLines.join('\n')} onChange={(e) => set('extraLines', e.target.value.split('\n'))} />
+          {tooManyLines && <span role="alert" className="block text-sm text-red-700">Maximaal 6 regels.</span>}
+        </Field>
+      </Section>
+
+      <Section title="Logo">
+        <p className="text-slate-600">{s.logoFile ? 'Er is een logo ingesteld.' : 'Nog geen logo.'} PNG, JPEG of SVG, maximaal 1 MB.</p>
+        <input type="file" aria-label="Logo kiezen" accept="image/png,image/jpeg,image/svg+xml" disabled={busy}
+          onChange={pick(uploadLogo, 'Logo geüpload')} />
+        {s.logoFile && <button type="button" className="btn-secondary" disabled={busy}
+          onClick={() => run(() => files(deleteLogo, 'Logo verwijderd'))}>Logo verwijderen</button>}
+      </Section>
+
+      <Section title="Lettertype">
+        <Field label="Lettertype">
+          <select className={input} value={s.font} onChange={(e) => set('font', e.target.value)}>
+            {fonts.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            {s.customFontFile && <option value="custom">Eigen lettertype</option>}
+          </select>
+        </Field>
+        <Field label="Eigen lettertype uploaden" hint="TTF, OTF of WOFF2, maximaal 2 MB.">
+          <input type="file" accept=".ttf,.otf,.woff2" disabled={busy}
+            onChange={pick(uploadFont, 'Lettertype geüpload', true)} />
+        </Field>
+      </Section>
+
+      <Section title="Kleur">
+        <Field label="Accentkleur"><input type="color" className="h-11 w-20 rounded border border-slate-300" value={s.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></Field>
+      </Section>
+
+      <Section title="Teksten">
+        {TEXTS.map(([k, label]) => <Field key={k} label={label}><input className={input} value={s[k]} onChange={(e) => set(k, e.target.value)} /></Field>)}
+      </Section>
+
+      <Section title="Factuurnummer">
+        <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
+          <input className={input} placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
+        </Field>
+        {coverageStart === null ? <p className="text-slate-600">De app haalt de bestellingen nog op bij bol.</p> : offsetYear !== null && (
+          <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
+            <input className={input} type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
+          </Field>
+        )}
+        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-red-700">{example.error}</span> : <strong>{example.formatted}</strong>}</p>
+      </Section>
+
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}>{msg.text}</p>}
+      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-slate-200 bg-white p-3 sm:static sm:border-0 sm:p-0">
+        <button type="button" className="btn-secondary" disabled={busy || tooManyLines} onClick={() => run(async () => setPdf(await samplePreview(body())))}>Voorbeeld bekijken</button>
+        <button type="submit" className="btn-primary" disabled={busy}>Opslaan</button>
+      </div>
+      {pdf && <Suspense fallback={<p className="text-slate-600">Laden…</p>}><PdfView data={pdf} /></Suspense>}
+    </form>
+  );
+}
+
+export default function SettingsPage() {
+  const { data, error, reload } = useLoad(() => getSettings(), []);
+  if (error) return <p role="alert" className="text-red-700">{error} <button className="underline" onClick={reload}>Opnieuw</button></p>;
+  return data ? <Form view={data} /> : <p className="text-slate-600">Laden…</p>;
+}
