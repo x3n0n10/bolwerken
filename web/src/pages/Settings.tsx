@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { deleteLogo, errorText, getSettings, numberExample, samplePreview, saveSettings, uploadFont, uploadLogo, type SettingsView } from '../api.ts';
 import { useLoad } from '../useLoad.ts';
+import { useTz } from '../tz.ts';
+import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
@@ -23,6 +25,9 @@ function Form({ view }: { view: SettingsView }) {
   const [fonts, setFonts] = useState(view.fonts);
   const [example, setExample] = useState<{ formatted?: string; error?: string }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const tz = useTz();
+  const { coverageStart, offsetYear } = view.numbering;
+  const [ordersBefore, setOrdersBefore] = useState(view.numbering.offset?.toString() ?? '');
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<Blob | null>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setS((p) => ({ ...p, [k]: v })); setMsg(null); };
@@ -36,6 +41,7 @@ function Form({ view }: { view: SettingsView }) {
   const { logoFile: _l, customFontFile: _c, ...writable } = s;
   const lines = s.extraLines.filter((l) => l.trim());
   const body = () => ({ ...writable, extraLines: lines });
+  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore) }) });
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
 
   // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
@@ -53,8 +59,8 @@ function Form({ view }: { view: SettingsView }) {
   };
   const tooManyLines = lines.length > 6;
   const save = () => run(async () => {
-    const v = await saveSettings(body());
-    setS(v.settings); setMsg({ ok: true, text: 'Opgeslagen' });
+    const v = await saveSettings(saveBody());
+    setS(v.settings); setOrdersBefore(v.numbering.offset?.toString() ?? ''); setMsg({ ok: true, text: 'Opgeslagen' });
   });
 
   return (
@@ -107,7 +113,12 @@ function Form({ view }: { view: SettingsView }) {
         <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
           <input className={input} placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
         </Field>
-        <p aria-live="polite">Voorbeeld: {example.error ? <span className="text-red-700">{example.error}</span> : <strong>{example.formatted}</strong>}</p>
+        {coverageStart === null ? <p className="text-slate-600">De app haalt de bestellingen nog op bij bol.</p> : offsetYear !== null && (
+          <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
+            <input className={input} type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
+          </Field>
+        )}
+        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-red-700">{example.error}</span> : <strong>{example.formatted}</strong>}</p>
       </Section>
 
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}>{msg.text}</p>}

@@ -1,6 +1,7 @@
 import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { validateFormat } from './numbering.ts';
 
 export type Db = DatabaseSync;
 
@@ -76,6 +77,7 @@ export function getSettings(db: Db): Settings {
   for (const r of db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]) {
     if (Object.hasOwn(DEFAULTS, r.key)) s[r.key] = JSON.parse(r.value);
   }
+  if (validateFormat(s.numberFormat as string)) s.numberFormat = DEFAULTS.numberFormat; // stored before a year became mandatory
   return s as Settings;
 }
 

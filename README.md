@@ -8,7 +8,7 @@ stores it and uploads it back to bol.
 - Every shipped item is invoiced (bol discounts included); unshipped and cancelled items are left off
 - Preview the PDF, confirm it, then download or print it and upload it to bol (status polled); `READ_ONLY` mode blocks every write
 - History of all invoices with their upload status
-- Settings: company details, invoice number format and next number, logo, font, accent colour and texts
+- Settings: company details, invoice number format and the number of orders placed before the app's order history starts, logo, font, accent colour and texts
 - No login of its own: put it behind an authenticating proxy (Pangolin)
 
 ## Quick start

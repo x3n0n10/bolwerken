@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
 import { loadConfig } from '../src/config.ts';
-import { getSettings, openDb } from '../src/db.ts';
+import { DEFAULTS, getSettings, openDb } from '../src/db.ts';
 import { localDate } from '../src/format.ts';
+import { markSynced, numberingState } from '../src/orderIndex.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -68,6 +69,47 @@ test('number-example', async () => {
   assert.equal(bad.status, 400);
   assert.match(bad.error, /NUMBER/);
   t.close();
+});
+
+// markSynced on a fresh index sets coverage_start = today - 89 days
+const cover = (db: any, today: string) => markSynced(db, today);
+
+test('GET returns numbering state, no next', async () => {
+  const t = setup();
+  cover(t.db, '2026-06-02');
+  const g = await (await fetch(`${t.base}/api/settings`)).json();
+  assert.deepEqual(g.numbering, { coverageStart: '2026-03-05', offsetYear: 2026, offset: null });
+  assert.equal('next' in g, false);
+  t.close();
+});
+
+test('PUT ordersBefore: stored with settings; invalid or not needed -> 400', async () => {
+  const t = setup();
+  assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: 5 })).status, 400); // no offsetYear yet
+  cover(t.db, '2026-06-02');
+  const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, city: 'Utrecht' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).numbering.offset, 87);
+  assert.equal(numberingState(t.db).offset, 87);
+  for (const bad of [-1, 1.5, '3', null])
+    assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, city: 'Elders' })).status, 400, String(bad));
+  assert.equal(getSettings(t.db).city, 'Utrecht');
+  assert.equal(numberingState(t.db).offset, 87);
+  t.close();
+});
+
+test('number-example: current year, sequence 100; format without year -> 400', async () => {
+  const t = setup();
+  const q = (f: string) => fetch(`${t.base}/api/settings/number-example?format=${encodeURIComponent(f)}`);
+  assert.deepEqual(await (await q('F{YYYY}-{NUMBER:4}')).json(), { formatted: `F${localDate(new Date().toISOString(), t.config.tz).slice(0, 4)}-0100` });
+  assert.equal((await q('F{NUMBER:4}')).status, 400);
+  t.close();
+});
+
+test('getSettings falls back to the default format when the stored one has no year', () => {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO settings (key, value) VALUES ('numberFormat', ?)").run(JSON.stringify('INV-{NUMBER:4}'));
+  assert.equal(getSettings(db).numberFormat, DEFAULTS.numberFormat);
 });
 
 test('logo: stored under generated name, old removed, DELETE clears', async () => {

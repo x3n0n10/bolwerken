@@ -4,9 +4,10 @@ import { basename, join } from 'node:path';
 import express, { Router } from 'express';
 import type { Services } from '../app.ts';
 import type { Config } from '../config.ts';
-import { getSettings, saveSettings, TEXT_KEYS, type Db, type Settings } from '../db.ts';
+import { getSettings, saveSettings, TEXT_KEYS, transaction, type Db, type Settings } from '../db.ts';
 import { localDate } from '../format.ts';
 import { renderPdf } from '../invoices.ts';
+import { numberingState, setOffset } from '../orderIndex.ts';
 import { formatInvoiceNumber, validateFormat } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
 import { sampleSnapshot } from '../sampleSnapshot.ts';
@@ -48,7 +49,7 @@ const FONTS = BUNDLED_FONTS.map(({ id, label }) => ({ id, label }));
 
 export function settingsRouter({ config, db, renderer, assets }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets'>): Router {
   const r = Router();
-  const view = () => ({ settings: getSettings(db), fonts: FONTS });
+  const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: numberingState(db) });
   // what the 100th order of this year would be numbered
   const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
   const bad = (res: express.Response, error: string) => { res.status(400).json({ error }); };
@@ -69,7 +70,16 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const cur = getSettings(db);
     const p = parsePatch(req.body, cur);
     if ('error' in p) return bad(res, p.error);
-    saveSettings(db, p.patch);
+    const ob = (req.body as Record<string, unknown>).ordersBefore;
+    const { offsetYear } = numberingState(db);
+    if (ob !== undefined) {
+      if (offsetYear === null) return bad(res, 'Er hoeft nu geen aantal ingevuld te worden');
+      if (typeof ob !== 'number' || !Number.isSafeInteger(ob) || ob < 0) return bad(res, 'Het aantal bestellingen moet een geheel getal vanaf 0 zijn.');
+    }
+    transaction(db, () => {
+      saveSettings(db, p.patch);
+      if (ob !== undefined && offsetYear !== null) setOffset(db, offsetYear, ob as number);
+    });
     assets.invalidate();
     res.json(view());
   });
