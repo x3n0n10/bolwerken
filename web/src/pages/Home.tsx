@@ -6,6 +6,8 @@ import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import { normalizeOrderId } from '../../../server/src/bol/api.ts';
+import { waitingHint } from '../hint.ts';
+import { Hero } from '../components/Shell.tsx';
 import { Bol } from '../components/Bol.tsx';
 
 const STATUS: Record<string, [string, string]> = { OPEN: ['Open', 'bg-tint/10 text-tint'], UPLOAD_ERROR: ['Uploadfout', 'bg-err/15 text-err'] };
@@ -19,42 +21,50 @@ export default function Home() {
   const load = (r: boolean) => { refresh.current = r; reload(); };
 
   const id = normalizeOrderId(value);
+  const hint = list ? waitingHint(list.length) : '';
   return (
-    <div className="space-y-8">
-      <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
-        <label htmlFor="order" className="block font-medium">Bestelnummer</label>
-        <div className="flex gap-2">
+    <>
+      <Hero>
+        <h1 className="text-[32px] font-bold tracking-tight md:text-[40px]">Bolwerken</h1>
+        {hint && <p className="opacity-75">{hint}</p>}
+        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
+          <label htmlFor="order" className="sr-only">Bestelnummer</label>
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
-            className="min-w-0 flex-1 field" placeholder="bijv. A2K8290LP8" />
-          <button className="btn-primary" disabled={!id}>Open</button>
-        </div>
-      </form>
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder="bijv. A2K8290LP8" />
+          <button className="min-h-[44px] rounded-full bg-white px-5 font-semibold text-hero-1 disabled:opacity-60" disabled={!id}>Open</button>
+        </form>
+      </Hero>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Open factuurverzoeken</h2>
-          <button className="btn-secondary" onClick={() => load(true)} disabled={loading}>Vernieuwen</button>
-        </div>
-        {loading && <p aria-live="polite" className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>}
-        {error && <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
-        {!loading && !error && list?.length === 0 && <p className="text-muted">Geen open verzoeken.</p>}
-        <ul className="space-y-2">
-          {list?.map((r) => {
-            const [label, cls] = STATUS[r.status] ?? [r.status, 'bg-muted/15 text-muted'];
-            return (
-            <li key={r.orderId}>
-              <Link to={orderPath(r.orderId)} viewTransition className="card flex min-h-[44px] items-center justify-between gap-3">
-                <span className="font-medium">{r.orderId}</span>
-                <span className="text-right text-sm text-muted">
-                  {r.invoiceNumber ? `Factuur ${r.invoiceNumber}` : r.requestedAt && formatDate(r.requestedAt, tz)}
-                  <br /><span className={`chip ${cls}`}>{label}</span>
-                </span>
-              </Link>
-            </li>
-            );
-          })}
-        </ul>
-      </section>
-    </div>
+      <div className="-mt-6 rounded-t-[28px] bg-bg">
+        <section className="page space-y-3 pt-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Open factuurverzoeken</h2>
+            <button className="grid h-11 w-11 place-items-center rounded-full text-tint disabled:opacity-50" aria-label="Vernieuwen" onClick={() => load(true)} disabled={loading}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
+            </button>
+          </div>
+          {loading && <p aria-live="polite" className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>}
+          {error && <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
+          {!loading && !error && list?.length === 0 && <p className="text-muted">Geen open verzoeken.</p>}
+          {!!list?.length && (
+            <div className="group">
+              {list.map((r) => {
+                const [label, cls] = STATUS[r.status] ?? [r.status, 'bg-muted/15 text-muted'];
+                return (
+                  <Link key={r.orderId} to={orderPath(r.orderId)} viewTransition className="row justify-between">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold tabular-nums">{r.orderId}</span>
+                      <span className="block text-sm text-muted">{r.invoiceNumber ? `Factuur ${r.invoiceNumber}` : r.requestedAt && formatDate(r.requestedAt, tz)}</span>
+                    </span>
+                    <span className={`chip ${cls}`}>{label}</span>
+                    <svg width="8" height="14" viewBox="0 0 8 14" className="text-muted" aria-hidden="true"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }

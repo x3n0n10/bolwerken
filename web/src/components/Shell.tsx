@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { metaFor, TABS, type Tab } from '../nav.ts';
 
@@ -20,11 +20,31 @@ export function BackLink({ className = '' }: { className?: string }) {
   );
 }
 
+// Shell observes this id to restyle the top bar once the hero scrolls away.
+export function Hero({ children }: { children: ReactNode }) {
+  return (
+    <div id="hero" className="hero">
+      <div className="page pb-14 pt-[calc(env(safe-area-inset-top)+24px)] md:pt-24">{children}</div>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const meta = metaFor(pathname)?.meta;
   const hero = !!meta?.hero;
   const level = meta?.level ?? 0;
+  // Bar is see-through white only while the hero is under it.
+  const [overHero, setOverHero] = useState(true);
+  useEffect(() => {
+    const el = hero ? document.getElementById('hero') : null;
+    setOverHero(true);
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOverHero(e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hero]);
+  const clear = hero && overHero;
 
   useEffect(() => {
     const [light, dark] = hero ? ['#0000c8', '#12129a'] : ['#f4f5fa', '#0b0c14'];
@@ -33,12 +53,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header className={`glass [view-transition-name:topbar] top-0 z-30 hidden h-16 items-center justify-between border-x-0 border-t-0 px-6 md:flex ${hero ? 'fixed inset-x-0 border-white/15 bg-white/10 text-white' : 'sticky'}`}>
+      <header className={`glass [view-transition-name:topbar] top-0 z-30 hidden h-16 items-center justify-between border-x-0 border-t-0 px-6 md:flex ${hero ? 'fixed inset-x-0' : 'sticky'} ${clear ? 'border-white/15 bg-white/10 text-white' : ''}`}>
         <Link to="/" viewTransition aria-label="Bolwerken, naar Start" className="flex min-h-[44px] min-w-[44px] items-center"><img src="/icon.svg" width="32" height="32" alt="" /></Link>
-        <nav className={`flex gap-0.5 rounded-full border p-[3px] ${hero ? 'border-white/20 bg-white/10' : 'bg-card/70'}`}>
+        <nav className={`flex gap-0.5 rounded-full border p-[3px] ${clear ? 'border-white/20 bg-white/10' : 'bg-card/70'}`}>
           {TABS.map((t) => {
             const on = t.tab === meta?.tab;
-            return <Link key={t.tab} to={t.to} viewTransition aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ${on ? (hero ? 'bg-white/95 text-hero-1' : 'bg-tint text-on-tint') : 'opacity-85'}`}>{t.label}</Link>;
+            return <Link key={t.tab} to={t.to} viewTransition aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ${on ? (clear ? 'bg-white/95 text-hero-1' : 'bg-tint text-on-tint') : 'opacity-85'}`}>{t.label}</Link>;
           })}
         </nav>
       </header>
@@ -46,7 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="glass sticky top-0 [view-transition-name:navbar] z-30 border-x-0 border-t-0 px-2.5 pt-[env(safe-area-inset-top)] md:hidden"><BackLink /></div>
       )}
       {/* Safe-area top only where no bar above main already covers it. */}
-      <main className={`mx-auto max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] md:pb-6 ${hero ? 'pt-0' : level === 0 ? 'pt-[calc(env(safe-area-inset-top)+1.5rem)] md:pt-6' : 'pt-6'}`}>
+      <main className={`${hero ? '' : 'page'} pb-[calc(env(safe-area-inset-bottom)+96px)] md:pb-6 ${hero ? 'pt-0' : level === 0 ? 'pt-[calc(env(safe-area-inset-top)+1.5rem)] md:pt-6' : 'pt-6'}`}>
         {children}
       </main>
       <nav className="glass fixed [view-transition-name:tabbar] bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[14px] right-[14px] z-40 flex rounded-full p-1.5 md:hidden">
