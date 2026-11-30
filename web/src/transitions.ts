@@ -6,7 +6,7 @@ type Router = ReturnType<typeof createBrowserRouter>;
 export function navDirection(currentPath: string, nextPath: string, historyAction: 'POP' | 'PUSH' | 'REPLACE'): 'push' | 'back' | 'fade' | 'pop' {
   // iOS edge-swipe back already plays its own slide, so CSS gives POP no slide of ours.
   if (historyAction === 'POP') return 'pop';
-  return direction(metaFor(currentPath)?.meta, metaFor(nextPath)?.meta, false);
+  return direction(metaFor(currentPath)?.meta, metaFor(nextPath)?.meta);
 }
 
 // Must be subscribed before RouterProvider mounts: subscribers run in insertion order,

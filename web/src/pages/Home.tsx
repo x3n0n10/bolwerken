@@ -21,7 +21,7 @@ export default function Home() {
   const load = (r: boolean) => { refresh.current = r; reload(); };
 
   const id = normalizeOrderId(value);
-  const hint = list ? waitingHint(list.length) : '';
+  const hint = list && !loading && !error ? waitingHint(list.length) : '';
   return (
     <>
       <Hero>

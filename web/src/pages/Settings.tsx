@@ -123,7 +123,7 @@ function Form({ view }: { view: SettingsView }) {
       </Section>
 
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-ok' : 'text-err'}><Bol>{msg.text}</Bol></p>}
-      <div className="max-md:glass fixed inset-x-[14px] bottom-[var(--tabbar-space)] z-10 flex gap-2 rounded-full p-2 md:static md:p-0">
+      <div className="max-md:glass fixed inset-x-[14px] bottom-[var(--tabbar-space)] z-10 flex gap-2 rounded-full p-2 [&>button]:max-md:flex-1 md:static md:p-0">
         <button type="button" className="btn-secondary" disabled={busy || tooManyLines} onClick={() => run(async () => setPdf(await samplePreview(body())))}>Voorbeeld bekijken</button>
         <button type="submit" className="btn-primary" disabled={busy}>Opslaan</button>
       </div>

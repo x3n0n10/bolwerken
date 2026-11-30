@@ -9,6 +9,7 @@
     --tint: 0 0 200; --on-tint: 255 255 255; --ok: 21 128 61; --warn: 154 91 0; --err: 200 0 20;
     --tabbar-space: calc(env(safe-area-inset-bottom) + 84px); --bol: 0 0 159; --hero-1: 0 0 200; --hero-2: 0 0 122;
     --glass-line: rgb(255 255 255 / .4); --glass-hi: rgb(255 255 255 / .5);
+    --tabbar-shadow: 0 8px 30px rgb(0 0 0 / .14), inset 0 1px 0 var(--glass-hi);
     --card-shadow: 0 1px 2px rgb(10 15 60 / .06), 0 8px 24px -12px rgb(10 15 60 / .18);
   }
   @media (prefers-color-scheme: dark) {
@@ -38,11 +39,12 @@
   .note-warn { @apply rounded-card bg-warn/15 p-4 text-fg; }
   .paper { @apply bg-white; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
   .note-info { @apply rounded-card bg-tint/10 p-4 text-fg; }
-  .hero { @apply text-white; background: radial-gradient(120% 90% at 85% 0%, rgb(59 91 255 / .9) 0%, transparent 55%), linear-gradient(160deg, rgb(var(--hero-1)), rgb(var(--hero-2))); }
+  .hero { @apply text-white; box-shadow: 0 -100vh 0 rgb(var(--hero-1)); background: radial-gradient(120% 90% at 85% 0%, rgb(59 91 255 / .9) 0%, transparent 55%), linear-gradient(160deg, rgb(var(--hero-1)), rgb(var(--hero-2))); }
+  .tabbar { box-shadow: var(--tabbar-shadow); }
   .title { @apply text-[26px] font-bold tracking-tight; }
-  .page { @apply mx-auto max-w-3xl px-4; }
+  .page { @apply mx-auto max-w-3xl; padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
   .glass {
-    @apply border bg-card/70; border-color: var(--glass-line);
+    @apply border bg-card/85; border-color: var(--glass-line);
     -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
     box-shadow: inset 0 1px 0 var(--glass-hi);
   }

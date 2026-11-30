@@ -37,8 +37,7 @@ export function metaFor(pathname: string): { meta: RouteMeta; params: Record<str
   return null;
 }
 
-export function direction(from: RouteMeta | undefined, to: RouteMeta | undefined, pop: boolean): 'push' | 'back' | 'fade' {
-  if (pop) return 'back';
+export function direction(from: RouteMeta | undefined, to: RouteMeta | undefined): 'push' | 'back' | 'fade' {
   if (!from || !to) return 'fade';
   if (from.tab !== to.tab && to.level === 0) return 'fade';
   return to.level > from.level ? 'push' : to.level < from.level ? 'back' : 'fade';

@@ -22,7 +22,7 @@ const ELEMENTS = {
 export const router = createBrowserRouter([{
   element: <App />,
   errorElement: (
-    <div className="mx-auto max-w-3xl space-y-4 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+    <div className="page space-y-4 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
       <p className="text-err">Er ging iets mis.</p>
       <button className="btn-primary" onClick={() => location.reload()}>Opnieuw laden</button>
     </div>

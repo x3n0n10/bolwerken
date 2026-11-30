@@ -69,7 +69,7 @@ export default function Order() {
           })}
         </div>
 
-        <aside className="card space-y-4 md:sticky md:top-6">
+        <aside className="card space-y-4 md:sticky md:top-[88px]">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted">Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
             {c.orderReference && <><dt className="text-muted">Referentie klant</dt><dd>{c.orderReference}</dd></>}

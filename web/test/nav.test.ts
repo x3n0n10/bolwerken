@@ -23,16 +23,14 @@ test('path builders encode their parts', () => {
   assert.equal(invoicePath('2026/0001 a'), '/factuur/2026%2F0001%20a');
 });
 test('direction', () => {
-  assert.equal(direction(m('/'), m('/bestelling/A1'), false), 'push');
-  assert.equal(direction(m('/bestelling/A1'), m('/bestelling/A1/voorbeeld'), false), 'push');
-  assert.equal(direction(m('/bestelling/A1/voorbeeld'), m('/factuur/X'), false), 'push');
-  assert.equal(direction(m('/bestelling/A1'), m('/factuur/X'), false), 'push');
-  assert.equal(direction(m('/historie'), m('/factuur/X'), false), 'push');
-  assert.equal(direction(m('/factuur/X'), m('/historie'), false), 'back');
-  assert.equal(direction(m('/bestelling/A1/voorbeeld'), m('/bestelling/A1'), false), 'back');
-  assert.equal(direction(m('/'), m('/historie'), false), 'fade');
-  assert.equal(direction(m('/factuur/X'), m('/'), false), 'fade');      // tab switch from deep page
-  assert.equal(direction(m('/bestelling/A1'), m('/'), true), 'back');   // browser/swipe back
-  assert.equal(direction(m('/bestelling/A1'), m('/bestelling/A1'), true), 'back');
-  assert.equal(direction(undefined, m('/'), false), 'fade');
+  assert.equal(direction(m('/'), m('/bestelling/A1')), 'push');
+  assert.equal(direction(m('/bestelling/A1'), m('/bestelling/A1/voorbeeld')), 'push');
+  assert.equal(direction(m('/bestelling/A1/voorbeeld'), m('/factuur/X')), 'push');
+  assert.equal(direction(m('/bestelling/A1'), m('/factuur/X')), 'push');
+  assert.equal(direction(m('/historie'), m('/factuur/X')), 'push');
+  assert.equal(direction(m('/factuur/X'), m('/historie')), 'back');
+  assert.equal(direction(m('/bestelling/A1/voorbeeld'), m('/bestelling/A1')), 'back');
+  assert.equal(direction(m('/'), m('/historie')), 'fade');
+  assert.equal(direction(m('/factuur/X'), m('/')), 'fade');      // tab switch from deep page
+  assert.equal(direction(undefined, m('/')), 'fade');
 });

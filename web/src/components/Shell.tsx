@@ -42,6 +42,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const meta = metaFor(pathname)?.meta;
   const hero = !!meta?.hero;
+  const current = (t: (typeof TABS)[number]) => t.tab !== meta?.tab ? undefined : pathname === t.to ? 'page' : 'true';
   const level = meta?.level ?? 0;
   // Bar is see-through white only while the hero is under it.
   const [overHero, setOverHero] = useState(true);
@@ -54,12 +55,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <OverHero.Provider value={setOverHero}>
-      <header className={`glass [view-transition-name:topbar] top-0 z-30 hidden h-16 items-center justify-between border-x-0 border-t-0 px-6 md:flex ${hero ? 'fixed inset-x-0' : 'sticky'} ${clear ? 'border-white/15 bg-white/10 text-white' : ''}`}>
+      <header className={`glass [view-transition-name:topbar] top-0 z-30 hidden h-16 items-center justify-between border-x-0 border-t-0 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:flex ${hero ? 'fixed inset-x-0' : 'sticky'} ${clear ? 'border-white/15 bg-white/10 text-white' : ''}`}>
         <Link to="/" viewTransition aria-label="Bolwerken, naar Start" className="flex min-h-[44px] min-w-[44px] items-center"><img src="/icon.svg" width="32" height="32" alt="" /></Link>
         <nav className={`flex gap-0.5 rounded-full border p-[3px] ${clear ? 'border-white/20 bg-white/10' : 'bg-card/70'}`}>
           {TABS.map((t) => {
             const on = t.tab === meta?.tab;
-            return <Link key={t.tab} to={t.to} viewTransition aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ${on ? (clear ? 'bg-white/95 text-hero-1' : 'bg-tint text-on-tint') : 'opacity-85'}`}>{t.label}</Link>;
+            return <Link key={t.tab} to={t.to} viewTransition aria-current={current(t)} className={`flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ${on ? (clear ? 'bg-white/95 text-hero-1' : 'bg-tint text-on-tint') : 'opacity-85'}`}>{t.label}</Link>;
           })}
         </nav>
       </header>
@@ -71,11 +72,11 @@ export function Shell({ children }: { children: ReactNode }) {
         {level > 0 && <BackLink className="hidden md:inline-flex" />}
         {children}
       </main>
-      <nav className="glass fixed [view-transition-name:tabbar] bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[14px] right-[14px] z-40 flex rounded-full p-1.5 md:hidden">
+      <nav className="glass tabbar fixed [view-transition-name:tabbar] bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[14px] right-[14px] z-40 flex rounded-full p-1.5 md:hidden">
         {TABS.map((t) => {
           const on = t.tab === meta?.tab;
           return (
-            <Link key={t.tab} to={t.to} viewTransition aria-current={on ? 'page' : undefined} className={`grid min-h-[44px] flex-1 justify-items-center gap-px rounded-full py-1.5 text-[10.5px] font-semibold ${on ? 'bg-tint/10 text-tint' : 'opacity-75'}`}>
+            <Link key={t.tab} to={t.to} viewTransition aria-current={current(t)} className={`grid min-h-[44px] flex-1 justify-items-center gap-px rounded-full py-1.5 text-[10.5px] font-semibold ${on ? 'bg-tint/10 text-tint' : 'opacity-75'}`}>
               {ICONS[t.tab]}{t.label}
             </Link>
           );
