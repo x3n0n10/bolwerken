@@ -5,6 +5,7 @@ import PdfView from '../components/PdfView.tsx';
 import { useConfig } from '../tz.ts';
 import { uploadStatus } from '../uploadStatus.ts';
 import { useLoad } from '../useLoad.ts';
+import { Bol } from '../components/Bol.tsx';
 
 const MAX_POLLS = 60; // 5 minutes, matches the server's give-up
 
@@ -23,7 +24,7 @@ export default function Invoice() {
     return () => clearInterval(t);
   }, [processing]);
 
-  if (!inv.data && inv.error) return <p role="alert" className="text-red-700">{inv.error}</p>;
+  if (!inv.data && inv.error) return <p role="alert" className="text-red-700"><Bol>{inv.error}</Bol></p>;
   if (!inv.data) return <p className="text-slate-600">Laden…</p>;
 
   const uploads = inv.data.uploads;
@@ -40,11 +41,11 @@ export default function Invoice() {
         <a className="btn-primary" href={invoicePdfUrl(number, true)}>Downloaden</a>
         {/* the browser's PDF viewer prints; a hidden iframe prints blank or fails silently */}
         <button className="btn-secondary" onClick={() => window.open(invoicePdfUrl(number), '_blank')}>Afdrukken</button>
-        {!allDone && <button className="btn-secondary" disabled={busy || readOnly} onClick={() => run(upload)}>Uploaden naar bol</button>}
+        {!allDone && <button className="btn-secondary" disabled={busy || readOnly} onClick={() => run(upload)}><Bol>Uploaden naar bol</Bol></button>}
       </div>
-      {readOnly && <p className="text-sm text-slate-600">Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</p>}
+      {readOnly && <p className="text-sm text-slate-600"><Bol>Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</Bol></p>}
       {inv.error && <p className="text-sm text-slate-600">Kon status niet verversen.</p>}
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
       {uploads.length > 0 && (
         <section className="card">
           <ul className="space-y-1">
@@ -53,7 +54,7 @@ export default function Invoice() {
           <button className="btn-secondary mt-3" disabled={busy || readOnly} onClick={() => run(refreshUpload)}>Status opnieuw controleren</button>
         </section>
       )}
-      {pdf.error && <p role="alert" className="text-red-700">{pdf.error}</p>}
+      {pdf.error && <p role="alert" className="text-red-700"><Bol>{pdf.error}</Bol></p>}
       {pdf.data && <PdfView data={pdf.data} />}
     </div>
   );
