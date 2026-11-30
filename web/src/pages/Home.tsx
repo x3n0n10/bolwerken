@@ -35,7 +35,7 @@ export default function Home() {
         </form>
       </Hero>
 
-      <div className="-mt-6 rounded-t-[28px] bg-bg">
+      <div className="relative -mt-6 rounded-t-[28px] bg-bg">
         <section className="page space-y-3 pt-5">
           <div className="flex items-center justify-between">
             <h2 className="eyebrow">Open factuurverzoeken</h2>
