@@ -1,7 +1,7 @@
 import type { Config } from './tz.ts';
 import type { InvoiceRequest, Snapshot } from '../../server/src/bol/types.ts';
 import { normalizeOrderId } from '../../server/src/bol/api.ts';
-import type { listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
+import type { aggregate, listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -11,7 +11,7 @@ export class ApiError extends Error {
 export type OpenRequest = InvoiceRequest & { invoiceNumber?: string };
 export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'createdAt'>; existingInvoice: string | null; unshippedCount: number };
 export type InvoiceListItem = ReturnType<typeof listInvoices>[number];
-export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[]; requested: boolean };
+export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[]; uploadStatus: ReturnType<typeof aggregate>; requested: boolean };
 export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[];
   numbering: { coverageStart: string | null; offsetYear: number | null; offset: number | null } };
 
@@ -47,7 +47,6 @@ export const getInvoicePdf = async (n: string, signal?: AbortSignal): Promise<Bl
 export const getInvoices = () => json<InvoiceListItem[]>('/invoices');
 export const getInvoice = (n: string) => json<InvoiceDetail>(`/invoices/${num(n)}`);
 export const upload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload`, { method: 'POST' });
-export const refreshUpload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload/refresh`, { method: 'POST' });
 export const getSettings = () => json<SettingsView>('/settings');
 export const saveSettings = (patch: Partial<Settings> & { ordersBefore?: number; offsetYear?: number }) =>
   json<SettingsView>('/settings', post(patch, 'PUT'));

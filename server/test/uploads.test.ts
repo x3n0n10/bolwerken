@@ -156,17 +156,6 @@ test('missing PDF -> InvoiceNotFoundError (404 via handler)', async () => {
   assert.deepEqual(t.uploaded, []);
 });
 
-test('refresh polls once immediately: response shows fresh status', async () => {
-  const t = setup({ shipments: ['S1'] });
-  upsertUpload(t.db, { invoice_id: t.id, shipment_id: 'S1', status: 'processing', process_id: 'P-1', updated_at: 'x' });
-  const { s, post } = server(t);
-  try {
-    const r = await post(url + '/refresh');
-    assert.equal(r.status, 202);
-    assert.deepEqual((await r.json() as { uploads: { status: string }[] }).uploads.map((u) => u.status), ['success']);
-  } finally { s.close(); }
-});
-
 function server(t: ReturnType<typeof setup>) {
   const services = { orderSync: { sync: async () => {} }, api: { ...t.api, getOrder: async () => { throw new Error('unused'); } },
     renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) }, thumbs: { getMany: async () => ({}) },
@@ -178,17 +167,15 @@ function server(t: ReturnType<typeof setup>) {
 }
 const url = `/api/invoices/${encodeURIComponent(NUMBER)}/upload`;
 
-test('POST upload and refresh -> 202 with rows; GET /api/config', async () => {
+test('POST upload -> 202 with rows; GET /api/config', async () => {
   const t = setup();
   for (const sid of t.shipments) upsertUpload(t.db, { invoice_id: t.id, shipment_id: sid, status: 'success', process_id: 'P', updated_at: 'x' });
   const { s, base, post } = server(t);
   try {
-    for (const path of [url, url + '/refresh']) {
-      const r = await post(path);
-      assert.equal(r.status, 202);
-      const body = await r.json() as { uploads: { shipment_id: string }[] };
-      assert.deepEqual(body.uploads.map((u) => u.shipment_id), ['S1', 'S2']);
-    }
+    const r = await post(url);
+    assert.equal(r.status, 202);
+    const body = await r.json() as { uploads: { shipment_id: string }[] };
+    assert.deepEqual(body.uploads.map((u) => u.shipment_id), ['S1', 'S2']);
     assert.deepEqual(t.uploaded, []);
     assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: false, demo: false, tz: 'Europe/Amsterdam' });
   } finally { s.close(); }

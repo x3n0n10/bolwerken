@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { findInvoiceByNumber, listInvoices, listUploads } from '../db.ts';
+import { aggregate, findInvoiceByNumber, listInvoices, listUploads } from '../db.ts';
 import type { BolApi } from '../bol/api.ts';
 import { confirmInvoice, invoiceFileName, previewPdf, readInvoicePdf, type InvoiceDeps } from '../invoices.ts';
 
@@ -23,7 +23,8 @@ export function invoicesRouter(deps: InvoiceDeps & { api: Pick<BolApi, 'listInvo
     if (!inv) { res.status(404).json({ error: 'Factuur niet gevonden' }); return; }
     // Upload is offered only for orders with an open bol invoice request; bol being unreachable must not hide the invoice.
     const requests = await deps.api.listInvoiceRequests().catch(() => []);
-    res.json({ ...inv, uploads: listUploads(db, inv.id), requested: requests.some((x) => x.orderId === inv.order_number) });
+    const uploads = listUploads(db, inv.id);
+    res.json({ ...inv, uploads, uploadStatus: aggregate(uploads), requested: requests.some((x) => x.orderId === inv.order_number) });
   });
 
   r.get('/invoices/:number/pdf', async (req, res) => {

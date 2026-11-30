@@ -64,6 +64,7 @@ async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: strin
 
 export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
   const snap = snapshotOrThrow(deps, snapshotId);
+  if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError();
   const settings = getSettings(deps.db);
   return renderPdf(deps, settings, snap, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
 }

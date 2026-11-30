@@ -51,12 +51,6 @@ export function refreshPolling(deps: UploadDeps, invoiceId: number): void {
   running.set(invoiceId, p);
 }
 
-// One immediate poll (fresh statuses for the caller), then the background poller if rows remain.
-export async function refreshUploads(deps: UploadDeps, invoiceId: number): Promise<void> {
-  await pollOnce(deps, invoiceId);
-  refreshPolling(deps, invoiceId);
-}
-
 const uploading = new Map<number, Promise<number>>(); // a double-click must not upload a shipment twice
 
 // Uploads every shipment of the invoice that has no success/processing row; returns the invoice id.

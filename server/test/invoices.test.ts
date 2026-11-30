@@ -165,8 +165,9 @@ test('expired snapshot -> 410, invoices dir empty', async () => {
   t.close();
 });
 
-test('order with nothing shipped -> 422', async () => {
+test('order with nothing shipped -> 422 on preview and confirm', async () => {
   const t = setup(); const id = await t.load('1000003');
+  assert.equal((await t.post(`/api/snapshots/${id}/preview`, {})).status, 422);
   assert.equal((await t.post(`/api/snapshots/${id}/confirm`, {})).status, 422);
   assert.equal(listInvoices(t.db).length, 0);
   t.close();
@@ -256,6 +257,7 @@ test('confirm creates one bol_uploads row (status none) per shipment', async () 
   assert.deepEqual(detail.uploads.map((u: { shipment_id: string; status: string }) => [u.shipment_id, u.status]), [['S1', 'none'], ['S2', 'none']]);
   assert.equal(listUploads(t.db, detail.id).length, 2);
   assert.equal(detail.requested, true);
+  assert.equal(detail.uploadStatus, 'none');
   assert.equal((await (await fetch(`${t.base}/api/invoices`)).json())[0].uploadStatus, 'none');
   t.close();
 });

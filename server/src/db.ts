@@ -111,7 +111,7 @@ export function upsertUpload(db: Db, row: UploadRow): void {
     .run(row.invoice_id, row.shipment_id, row.status, row.process_id, row.updated_at);
 }
 
-function aggregate(uploads: UploadRow[]): UploadStatus | 'partial' {
+export function aggregate(uploads: UploadRow[]): UploadStatus | 'partial' {
   const st = uploads.map((u) => u.status);
   if (st.every((s) => s === 'none')) return 'none'; // also true for no rows
   if (st.includes('processing')) return 'processing';

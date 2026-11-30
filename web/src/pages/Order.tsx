@@ -32,7 +32,8 @@ export default function Order() {
       )}
       {unshippedCount > 0 && (
         <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-          {unshippedCount} {unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.
+          {shipped.length === 0 ? 'Er is nog niets verzonden; een factuur kan pas na verzending.'
+            : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`}
         </div>
       )}
 
@@ -76,7 +77,7 @@ export default function Order() {
         <span>{formatEuro(invoiceTotals(shipped).total)}</span>
       </p>
 
-      {!existingInvoice && (
+      {!existingInvoice && shipped.length > 0 && (
         <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`)}>
           Factuur maken
         </button>
