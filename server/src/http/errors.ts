@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { BolError, BolNotFoundError, isBolClientError, ReadOnlyError } from '../bol/client.ts';
-import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
+import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, InvoiceNumberTakenError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
+import { IndexNotReadyError, OffsetMissingError, OrderTooOldError } from '../orderIndex.ts';
 
 // Maps domain errors to Dutch JSON; mounted after the routes in app.ts.
 export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
@@ -14,7 +15,11 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof BolError) return send(502, isBolClientError(e) ? e.message : 'bol is niet bereikbaar of gaf een fout');
   if (e instanceof SnapshotExpiredError) return send(410, 'Deze bestelling is verlopen, laad hem opnieuw');
   if (e instanceof AlreadyInvoicedError) return send(409, 'Deze bestelling heeft al een factuur', { invoiceNumber: e.invoiceNumber });
-  if (e instanceof InvoiceFileExistsError) return send(409, 'Er staat al een PDF met dit factuurnummer in de map met facturen; pas het nummerformaat of het volgende nummer aan bij Instellingen');
+  if (e instanceof InvoiceFileExistsError) return send(409, 'Er staat al een PDF met dit factuurnummer in de map met facturen; pas het nummerformaat aan bij Instellingen');
+  if (e instanceof InvoiceNumberTakenError) return send(409, 'Dit factuurnummer is al gebruikt; controleer het aantal bestellingen of het nummerformaat bij Instellingen');
+  if (e instanceof IndexNotReadyError) return send(503, 'De bestellingen worden nog opgehaald bij bol, probeer het zo opnieuw');
+  if (e instanceof OrderTooOldError) return send(409, 'Deze bestelling is van vóór de periode die de app kent; het nummer kan niet bepaald worden');
+  if (e instanceof OffsetMissingError) return send(409, `Vul bij Instellingen in hoeveel bestellingen er in ${e.year} waren vóór de app begon te tellen`);
   if (e instanceof NothingToInvoiceError) return send(422, 'Er is nog niets verzonden om te factureren');
   if (e instanceof SettingsIncompleteError) return send(422, 'Vul eerst je bedrijfsgegevens in (naam, adres, KVK, BTW) bij Instellingen');
   if (e?.type === 'entity.too.large') return send(413, 'Het bestand of verzoek is te groot');

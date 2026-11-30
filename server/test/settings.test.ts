@@ -8,7 +8,7 @@ import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
 import { loadConfig } from '../src/config.ts';
 import { getSettings, openDb } from '../src/db.ts';
-import { peekNextNumber } from '../src/numbering.ts';
+import { localDate } from '../src/format.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -17,7 +17,6 @@ before(async () => { renderer = await Renderer.launch(loadConfig({ BOL_CLIENT_ID
 after(() => renderer.close());
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
-const FMT = '{YYYY}-{NUMBER:4}';
 
 function setup() {
   const db = openDb(':memory:');
@@ -28,8 +27,7 @@ function setup() {
   const h = { 'sec-fetch-site': 'same-origin' };
   const json = (method: string, path: string, body: unknown) => fetch(base + path, { method, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const raw = (path: string, type: string, body: Buffer) => fetch(base + path, { method: 'POST', headers: { ...h, 'content-type': type }, body: new Uint8Array(body) });
-  const insertInvoice = (n: string) => db.prepare("INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)").run(n, n, 'x', 1, 'x');
-  return { db, config, assets, base, json, raw, insertInvoice, close: () => { server.closeAllConnections(); server.close(); } };
+  return { db, config, assets, base, json, raw, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 test('PUT: format without {NUMBER -> 400, nothing saved', async () => {
@@ -42,7 +40,7 @@ test('PUT: format without {NUMBER -> 400, nothing saved', async () => {
 
 test('PUT: validation of colour, lengths, extraLines, font; unknown keys ignored', async () => {
   const t = setup();
-  for (const bad of [{ accentColor: 'red' }, { city: 'x'.repeat(501) }, { extraLines: Array(7).fill('a') }, { font: 'comic' }, { font: 'custom' }, { nextNumber: 0 }, { nextNumber: 1.5 }, { city: 5 }])
+  for (const bad of [{ accentColor: 'red' }, { city: 'x'.repeat(501) }, { extraLines: Array(7).fill('a') }, { font: 'comic' }, { font: 'custom' }, { city: 5 }])
     assert.equal((await t.json('PUT', '/api/settings', bad)).status, 400, JSON.stringify(bad));
   const ok = await t.json('PUT', '/api/settings', { city: '  Utrecht ', accentColor: '#AABBCC', font: 'lora', evil: 1, logoFile: "../../etc/passwd" });
   assert.equal(ok.status, 200);
@@ -51,51 +49,24 @@ test('PUT: validation of colour, lengths, extraLines, font; unknown keys ignored
   t.close();
 });
 
-test('PUT: colliding nextNumber -> 409 and nothing saved', async () => {
+test('PUT: valid change saved; GET reflects it', async () => {
   const t = setup();
-  const y = new Date().getFullYear();
-  t.insertInvoice(`${y}-0005`);
-  const r = await t.json('PUT', '/api/settings', { nextNumber: 5, city: 'Elders' });
-  assert.equal(r.status, 409);
-  assert.equal((await r.json()).error, 'Dit nummer is al gebruikt');
-  assert.equal(getSettings(t.db).city, '');
-  assert.equal(peekNextNumber(t.db, FMT, new Date(), t.config.tz).value, 1);
-  t.close();
-});
-
-test('PUT: format change that maps to an existing PDF file name -> 409', async () => {
-  const t = setup();
-  assert.equal((await t.json('PUT', '/api/settings', { numberFormat: 'F/{NUMBER:4}' })).status, 200);
-  t.insertInvoice('F/0001');
-  const r = await t.json('PUT', '/api/settings', { numberFormat: 'F-{NUMBER:4}' });
-  assert.equal(r.status, 409);
-  assert.equal(getSettings(t.db).numberFormat, 'F/{NUMBER:4}');
-  assert.equal((await t.json('PUT', '/api/settings', { numberFormat: 'F-{NUMBER:4}', nextNumber: 2 })).status, 200);
-  t.close();
-});
-
-test('PUT: valid change saved and counter set; GET reflects it', async () => {
-  const t = setup();
-  const r = await t.json('PUT', '/api/settings', { numberFormat: 'F{NUMBER:3}', nextNumber: 42 });
+  const r = await t.json('PUT', '/api/settings', { numberFormat: 'F{YY}{NUMBER:3}' });
   assert.equal(r.status, 200);
-  assert.equal(getSettings(t.db).numberFormat, 'F{NUMBER:3}');
+  assert.equal(getSettings(t.db).numberFormat, 'F{YY}{NUMBER:3}');
   const g = await (await fetch(`${t.base}/api/settings`)).json();
-  assert.deepEqual(g.next, { scope: 'global', value: 42, formatted: 'F042' });
   assert.ok(g.fonts.some((f: any) => f.id === 'inter' && f.label === 'Inter'));
-  assert.equal(g.settings.numberFormat, 'F{NUMBER:3}');
+  assert.equal(g.settings.numberFormat, 'F{YY}{NUMBER:3}');
   t.close();
 });
 
 test('number-example', async () => {
   const t = setup();
-  const q = (f: string, n = '') => fetch(`${t.base}/api/settings/number-example?format=${encodeURIComponent(f)}${n && `&next=${n}`}`).then(async (r) => ({ status: r.status, ...(await r.json()) }));
-  assert.deepEqual(await q('X{NUMBER:2}', '7'), { status: 200, formatted: 'X07' });
+  const q = (f: string) => fetch(`${t.base}/api/settings/number-example?format=${encodeURIComponent(f)}`).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+  assert.deepEqual(await q('X{YYYY}-{NUMBER:2}'), { status: 200, formatted: `X${localDate(new Date().toISOString(), t.config.tz).slice(0, 4)}-100` });
   const bad = await q('nope');
   assert.equal(bad.status, 400);
   assert.match(bad.error, /NUMBER/);
-  const badNext = await q('X{NUMBER:2}', 'abc');
-  assert.equal(badNext.status, 400);
-  assert.ok(badNext.error);
   t.close();
 });
 

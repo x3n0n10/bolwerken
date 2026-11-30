@@ -4,15 +4,15 @@ import { basename, join } from 'node:path';
 import express, { Router } from 'express';
 import type { Services } from '../app.ts';
 import type { Config } from '../config.ts';
-import { getSettings, saveSettings, TEXT_KEYS, transaction, type Db, type Settings } from '../db.ts';
+import { getSettings, saveSettings, TEXT_KEYS, type Db, type Settings } from '../db.ts';
+import { localDate } from '../format.ts';
 import { renderPdf } from '../invoices.ts';
-import { counterScope, formatInvoiceNumber, peekNextNumber, setNextValue, validateFormat, validateNext, wouldCollide } from '../numbering.ts';
+import { formatInvoiceNumber, validateFormat } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
 import { sampleSnapshot } from '../sampleSnapshot.ts';
 
 const MAX_TEXT = 500;
 const text = (v: unknown) => typeof v === 'string' && v.trim().length <= MAX_TEXT ? v.trim() : undefined;
-type Patch = { patch: Partial<Settings>; nextNumber?: number };
 
 // The only client-writable keys (logoFile/customFontFile are set by the upload routes); each returns the clean value or undefined = invalid.
 const WRITABLE: Record<string, (v: unknown, cur: Settings) => unknown> = {
@@ -23,7 +23,7 @@ const WRITABLE: Record<string, (v: unknown, cur: Settings) => unknown> = {
   numberFormat: (v) => typeof v === 'string' && !validateFormat(v) ? v : undefined,
 };
 
-function parsePatch(body: unknown, cur: Settings): Patch | { error: string } {
+function parsePatch(body: unknown, cur: Settings): { patch: Partial<Settings> } | { error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return { error: 'Ongeldig verzoek' };
   const b = body as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
@@ -33,8 +33,7 @@ function parsePatch(body: unknown, cur: Settings): Patch | { error: string } {
     if (v === undefined) return { error: k === 'numberFormat' ? (validateFormat(String(b[k])) ?? 'Ongeldig nummerformaat') : `Ongeldige waarde voor ${k}` };
     patch[k] = v;
   }
-  if (b.nextNumber !== undefined) { const err = validateNext(b.nextNumber); if (err) return { error: err }; }
-  return { patch: patch as Partial<Settings>, nextNumber: b.nextNumber as number | undefined };
+  return { patch: patch as Partial<Settings> };
 }
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -49,10 +48,9 @@ const FONTS = BUNDLED_FONTS.map(({ id, label }) => ({ id, label }));
 
 export function settingsRouter({ config, db, renderer, assets }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets'>): Router {
   const r = Router();
-  const view = () => {
-    const settings = getSettings(db);
-    return { settings, fonts: FONTS, next: peekNextNumber(db, settings.numberFormat, new Date(), config.tz) };
-  };
+  const view = () => ({ settings: getSettings(db), fonts: FONTS });
+  // what the 100th order of this year would be numbered
+  const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
   const bad = (res: express.Response, error: string) => { res.status(400).json({ error }); };
   const raw = (limit: number) => express.raw({ type: () => true, limit });
   const bodyOf = (req: express.Request) => Buffer.isBuffer(req.body) && req.body.length ? req.body : null;
@@ -71,27 +69,16 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const cur = getSettings(db);
     const p = parsePatch(req.body, cur);
     if ('error' in p) return bad(res, p.error);
-    const now = new Date();
-    const format = p.patch.numberFormat ?? cur.numberFormat;
-    if (p.patch.numberFormat !== undefined || p.nextNumber !== undefined) {
-      const value = p.nextNumber ?? peekNextNumber(db, format, now, config.tz).value;
-      if (wouldCollide(db, format, value, now, config.tz)) { res.status(409).json({ error: 'Dit nummer is al gebruikt' }); return; }
-    }
-    transaction(db, () => {
-      saveSettings(db, p.patch);
-      if (p.nextNumber !== undefined) setNextValue(db, counterScope(format, now, config.tz), p.nextNumber);
-    });
+    saveSettings(db, p.patch);
     assets.invalidate();
     res.json(view());
   });
 
   r.get('/settings/number-example', (req, res) => {
     const format = String(req.query.format ?? '');
-    const now = new Date();
-    const next = req.query.next === undefined ? undefined : Number(req.query.next);
-    const error = validateFormat(format) ?? (next === undefined ? null : validateNext(next));
+    const error = validateFormat(format);
     if (error) return bad(res, error);
-    res.json({ formatted: formatInvoiceNumber(format, next ?? peekNextNumber(db, format, now, config.tz).value, now, config.tz) });
+    res.json({ formatted: example(format) });
   });
 
   r.post('/settings/logo', raw(1024 * 1024), async (req, res) => {
@@ -126,10 +113,8 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const p = parsePatch(req.body, cur);
     if ('error' in p) return bad(res, p.error);
     const settings = { ...cur, ...p.patch };
-    const now = new Date();
-    const invoiceNumber = formatInvoiceNumber(settings.numberFormat, p.nextNumber ?? peekNextNumber(db, settings.numberFormat, now, config.tz).value, now, config.tz);
     const snapshot = sampleSnapshot();
-    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, invoiceNumber, now, true, { fontCss: fontFaceCss(settings, config.dataDir) });
+    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, example(settings.numberFormat), new Date(), true, { fontCss: fontFaceCss(settings, config.dataDir) });
     res.type('application/pdf').set('Cache-Control', 'no-store').send(pdf);
   });
   return r;

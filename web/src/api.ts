@@ -12,7 +12,7 @@ export type OpenRequest = InvoiceRequest & { invoiceNumber?: string };
 export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'createdAt'>; existingInvoice: string | null; unshippedCount: number };
 export type InvoiceListItem = ReturnType<typeof listInvoices>[number];
 export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[] };
-export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[]; next: { value: number; formatted: string } };
+export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[] };
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(`/api${path}`, init).catch((e) => {
@@ -48,13 +48,12 @@ export const getInvoice = (n: string) => json<InvoiceDetail>(`/invoices/${num(n)
 export const upload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload`, { method: 'POST' });
 export const refreshUpload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload/refresh`, { method: 'POST' });
 export const getSettings = () => json<SettingsView>('/settings');
-export const saveSettings = (patch: Partial<Settings> & { nextNumber?: number }) =>
+export const saveSettings = (patch: Partial<Settings>) =>
   json<SettingsView>('/settings', post(patch, 'PUT'));
-export const numberExample = (format: string, next?: number) =>
-  json<{ formatted: string }>(`/settings/number-example?format=${num(format)}${next === undefined ? '' : `&next=${next}`}`);
+export const numberExample = (format: string) => json<{ formatted: string }>(`/settings/number-example?format=${num(format)}`);
 const file = <T>(path: string, f: File) => json<T>(path, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
 export const uploadLogo = (f: File) => file<{ ok: true }>('/settings/logo', f);
 export const uploadFont = (f: File) => file<{ ok: true }>('/settings/font', f);
 export const deleteLogo = () => json<{ ok: true }>('/settings/logo', { method: 'DELETE' });
-export const samplePreview = async (settings: Partial<Settings> & { nextNumber?: number }): Promise<Blob> =>
+export const samplePreview = async (settings: Partial<Settings>): Promise<Blob> =>
   (await send('/settings/sample-preview', post(settings))).blob();

@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
-import { BolNotFoundError } from '../src/bol/client.ts';
+import { BolError, BolNotFoundError } from '../src/bol/client.ts';
 import type { OrderData } from '../src/bol/types.ts';
 import { loadConfig } from '../src/config.ts';
-import { listInvoices, listUploads, openDb, saveSettings } from '../src/db.ts';
+import { listInvoices, listUploads, openDb, saveSettings, type Db } from '../src/db.ts';
 import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
-import { counterScope, peekNextNumber, setNextValue } from '../src/numbering.ts';
+import { markSynced, setOffset, upsertOrders } from '../src/orderIndex.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -36,24 +36,29 @@ const api = {
     { orderId: '1000001', shipmentId: 'S2', status: 'OPEN', requestedAt: '2026-11-04T00:00:00Z' }],
 };
 
-const year = (tz: string) => counterScope('{YYYY}-{NUMBER:4}', new Date(), tz);
+// Index covering 2026-09-02..2026-11-30 with 99 orders in 2026 before that: 1000001 is the 100th order of 2026.
+function seedIndex(db: Db, tz: string) {
+  markSynced(db, '2026-11-30');
+  setOffset(db, 2026, 99);
+  upsertOrders(db, Object.values(orders).map((o) => ({ orderId: o.orderId, placedAt: o.orderDate })), tz);
+}
 
-function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf']) {
+function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf'], sync: () => Promise<void> = async () => {}) {
   const db = openDb(':memory:');
   saveSettings(db, { companyName: 'Mijn Bedrijf', street: 'Hoofdstraat 1', postalCode: '1000AA', city: 'Utrecht', kvk: '12345678', btw: 'NL123456789B01' });
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', DATA_DIR: mkdtempSync(join(tmpdir(), 'data-')), INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')) });
   const real = renderer.renderPdf.bind(renderer);
   const snapshots = new SnapshotStore();
-  const services = { api, orderSync: { sync: async () => {} }, thumbs: { getMany: async () => ({}) }, snapshots, assets: new AssetCache(db, config.dataDir),
+  seedIndex(db, config.tz);
+  const services = { api, orderSync: { sync }, thumbs: { getMany: async () => ({}) }, snapshots, assets: new AssetCache(db, config.dataDir),
     renderer: { renderPdf: wrapRender ? wrapRender(real) : real, rasterize: renderer.rasterize.bind(renderer) } };
   const server = createApp({ config, db, ...services }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const deps: InvoiceDeps = { config, db, renderer: services.renderer, assets: services.assets, snapshots };
+  const deps: InvoiceDeps = { config, db, renderer: services.renderer, assets: services.assets, snapshots, orderSync: services.orderSync };
   const post = (path: string, body: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) });
   const load = async (orderId: string) => (await (await fetch(`${base}/api/orders/${orderId}`)).json()).snapshotId as string;
   const files = () => readdirSync(config.invoicesDir);
-  const next = () => peekNextNumber(db, '{YYYY}-{NUMBER:4}', new Date(), config.tz).value;
-  return { db, config, deps, base, post, load, files, next, close: () => server.close() };
+  return { db, config, deps, base, post, load, files, close: () => server.close() };
 }
 
 test('two concurrent confirms on one snapshot -> one invoice, other gets 409', async () => {
@@ -61,64 +66,101 @@ test('two concurrent confirms on one snapshot -> one invoice, other gets 409', a
   const rs = await Promise.all([t.post(`/api/snapshots/${id}/confirm`, {}), t.post(`/api/snapshots/${id}/confirm`, {})]);
   assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
   const conflict = await rs.find((r) => r.status === 409)!.json();
-  assert.match(conflict.invoiceNumber, /^\d{4}-0001$/);
+  assert.equal(conflict.invoiceNumber, '2026-0100');
   assert.equal(listInvoices(t.db).length, 1);
   assert.equal(t.files().length, 1);
   t.close();
 });
 
-test('concurrent confirms on two orders -> distinct consecutive numbers', async () => {
-  const t = setup(); const [a, b] = [await t.load('1000001'), await t.load('1000002')];
-  const rs = await Promise.all([a, b].map((id) => t.post(`/api/snapshots/${id}/confirm`, {})));
-  const nums = (await Promise.all(rs.map((r) => r.json()))).map((j) => j.invoiceNumber).sort();
-  const y = year(t.config.tz);
-  assert.deepEqual(nums, [`${y}-0001`, `${y}-0002`]);
-  assert.equal(t.next(), 3);
+test('confirm numbers by order position', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).invoiceNumber, '2026-0100');
+  assert.deepEqual(t.files(), ['2026-0100.pdf']);
   t.close();
 });
 
-test('lost counter race -> retries with next number, no leftover temp file', async () => {
-  let first = true;
-  const t = setup((real) => async (html) => { const pdf = await real(html); if (first) { first = false; setNextValue(t.db, year(t.config.tz), 2); } return pdf; });
-  const id = await t.load('1000001');
-  const r = await (await t.post(`/api/snapshots/${id}/confirm`, {})).json();
-  assert.match(r.invoiceNumber, /-0002$/);
-  assert.equal(t.files().length, 1);
-  assert.ok(!t.files()[0].startsWith('.tmp-'));
+test('concurrent confirms on two orders -> each numbered by its own position', async () => {
+  const t = setup(); const [a, b] = [await t.load('1000001'), await t.load('1000002')];
+  const rs = await Promise.all([b, a].map((id) => t.post(`/api/snapshots/${id}/confirm`, {})));
+  assert.deepEqual((await Promise.all(rs.map((r) => r.json()))).map((j) => j.invoiceNumber), ['2026-0101', '2026-0100']);
+  t.close();
+});
+
+test('missing offset refuses with 409', async () => {
+  const t = setup(); t.db.prepare('DELETE FROM year_offsets').run(); const id = await t.load('1000001');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, 'Vul bij Instellingen in hoeveel bestellingen er in 2026 waren vóór de app begon te tellen');
+  assert.equal(listInvoices(t.db).length, 0);
+  assert.deepEqual(t.files(), []);
+  t.close();
+});
+
+test('order before the indexed period refuses with 409; empty index with 503', async () => {
+  const t = setup();
+  const get = t.deps.snapshots.get.bind(t.deps.snapshots);
+  t.deps.snapshots.get = (id) => id === 'old' ? { ...orders['1000001'], orderId: '1000008', orderDate: '2026-08-01T10:00:00Z', id, createdAt: 0, thumbnails: {} } : get(id);
+  const old = await t.post('/api/snapshots/old/confirm', {});
+  assert.equal(old.status, 409);
+  assert.equal((await old.json()).error, 'Deze bestelling is van vóór de periode die de app kent; het nummer kan niet bepaald worden');
+  t.db.prepare('DELETE FROM meta').run();
+  const r = await t.post(`/api/snapshots/${await t.load('1000002')}/confirm`, {});
+  assert.equal(r.status, 503);
+  assert.equal((await r.json()).error, 'De bestellingen worden nog opgehaald bij bol, probeer het zo opnieuw');
+  assert.equal(listInvoices(t.db).length, 0);
+  t.close();
+});
+
+test('sync failure refuses confirm', async () => {
+  const t = setup(undefined, async () => { throw new BolError(503, 'down'); }); const id = await t.load('1000001');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
+  assert.equal(r.status, 502);
+  assert.equal(listInvoices(t.db).length, 0);
+  assert.deepEqual(t.files(), []);
+  t.close();
+});
+
+test('taken number refused', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  t.db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)').run('2026/0100', '999', 'x', 1, 'x');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, 'Dit factuurnummer is al gebruikt; controleer het aantal bestellingen of het nummerformaat bij Instellingen');
+  assert.equal(listInvoices(t.db).length, 1);
+  assert.deepEqual(t.files(), []);
   t.close();
 });
 
 test('final file already exists (e.g. older format with / instead of -) -> 409 before the transaction, nothing written', async () => {
   const t = setup(); const id = await t.load('1000001');
-  const final = join(t.config.invoicesDir, `${year(t.config.tz)}-0001.pdf`);
+  const final = join(t.config.invoicesDir, '2026-0100.pdf');
   writeFileSync(final, 'old');
   const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 409);
   assert.match((await r.json()).error, /al een PDF met dit factuurnummer/);
   assert.equal(readFileSync(final, 'utf8'), 'old');
   assert.equal(listInvoices(t.db).length, 0);
-  assert.deepEqual(t.files(), [`${year(t.config.tz)}-0001.pdf`]);
-  assert.equal(t.next(), 1);
+  assert.deepEqual(t.files(), ['2026-0100.pdf']);
   t.close();
 });
 
-test('render failure -> no row, no file, counter unchanged', async () => {
+test('render failure -> no row, no file', async () => {
   const t = setup(() => async () => { throw new Error('boom'); }); const id = await t.load('1000001');
   const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 500);
   assert.deepEqual(await r.json(), { error: 'Er ging iets mis' });
   assert.equal(listInvoices(t.db).length, 0);
   assert.deepEqual(t.files(), []);
-  assert.equal(t.next(), 1);
   t.close();
 });
 
-test('expired snapshot -> 410, counter unchanged, invoices dir empty', async () => {
+test('expired snapshot -> 410, invoices dir empty', async () => {
   const t = setup();
   const r = await t.post('/api/snapshots/nope/confirm', {});
   assert.equal(r.status, 410);
   assert.equal((await r.json()).error, 'Deze bestelling is verlopen, laad hem opnieuw');
-  assert.equal(t.next(), 1);
   assert.deepEqual(t.files(), []);
   t.close();
 });
@@ -126,7 +168,7 @@ test('expired snapshot -> 410, counter unchanged, invoices dir empty', async () 
 test('order with nothing shipped -> 422', async () => {
   const t = setup(); const id = await t.load('1000003');
   assert.equal((await t.post(`/api/snapshots/${id}/confirm`, {})).status, 422);
-  assert.equal(t.next(), 1);
+  assert.equal(listInvoices(t.db).length, 0);
   t.close();
 });
 
@@ -157,10 +199,10 @@ test('order response and requests carry invoice info', async () => {
   const t = setup(); const id = await t.load('1000001');
   await t.post(`/api/snapshots/${id}/confirm`, {});
   const o = await (await fetch(`${t.base}/api/orders/1000001`)).json();
-  assert.match(o.existingInvoice, /-0001$/);
+  assert.equal(o.existingInvoice, '2026-0100');
   assert.equal(o.unshippedCount, 0);
   const reqs = await (await fetch(`${t.base}/api/requests`)).json();
-  assert.match(reqs[0].invoiceNumber, /-0001$/);
+  assert.equal(reqs[0].invoiceNumber, '2026-0100');
   t.close();
 });
 
@@ -171,21 +213,23 @@ test('requests: one row per order, earliest requestedAt kept', async () => {
   t.close();
 });
 
-test('preview does not advance the counter', async () => {
-  const t = setup(); const id = await t.load('1000001');
+test('preview shows the same number and writes nothing', async () => {
+  let html = '';
+  const t = setup((real) => async (h) => { html = h; return real(h); }); const id = await t.load('1000001');
   const r = await t.post(`/api/snapshots/${id}/preview`, {});
   assert.equal(r.headers.get('content-type'), 'application/pdf');
   assert.equal((await r.arrayBuffer()).byteLength > 1000, true);
-  assert.equal(t.next(), 1);
+  assert.match(html, /2026-0100/);
+  assert.equal(listInvoices(t.db).length, 0);
+  assert.deepEqual(t.files(), []);
   t.close();
 });
 
-test('year rollover: last invoice 2026-0007, confirm on 2027-01-01 -> 2027-0001', async () => {
-  const t = setup(); setNextValue(t.db, '2026', 8);
-  t.deps.snapshots.get = () => ({ ...orders['1000001'], id: 's', createdAt: 0, thumbnails: {} });
-  const r = await confirmInvoice(t.deps, 's', new Date('2027-01-01T12:00:00+01:00'));
+test('order placed 2026-12-31T23:30Z numbered in 2027', async () => {
+  const t = setup();
+  t.deps.snapshots.get = () => ({ ...orders['1000001'], orderId: '1000009', orderDate: '2026-12-31T23:30:00Z', id: 's', createdAt: 0, thumbnails: {} });
+  const r = await confirmInvoice(t.deps, 's', new Date('2027-03-01T12:00:00+01:00'));
   assert.equal(r.invoiceNumber, '2027-0001');
-  assert.equal(peekNextNumber(t.db, '{YYYY}-{NUMBER:4}', new Date('2026-06-01'), 'Europe/Amsterdam').value, 8);
   t.close();
 });
 

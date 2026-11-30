@@ -9,10 +9,11 @@ import type { Snapshot } from './bol/types.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals } from './money.ts';
-import { fileStem, peekNextNumber, setNextValue } from './numbering.ts';
+import { fileStem, formatInvoiceNumber } from './numbering.ts';
+import { orderSequence, upsertOrders } from './orderIndex.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
-export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots'>;
+export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'orderSync'>;
 
 export class SnapshotExpiredError extends Error {}
 export class NothingToInvoiceError extends Error {}
@@ -21,6 +22,7 @@ export class InvoiceNotFoundError extends Error {}
 export class NoShipmentsError extends Error {}
 export class PdfTooLargeError extends Error {}
 export class InvoiceFileExistsError extends Error {}
+export class InvoiceNumberTakenError extends Error {}
 export class AlreadyInvoicedError extends Error {
   invoiceNumber: string;
   constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
@@ -51,11 +53,18 @@ export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'asset
   }));
 }
 
-export function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
+// The order's position among the year's orders in the index; refusals surface as orderIndex errors.
+async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
+  await deps.orderSync.sync();
+  upsertOrders(deps.db, [{ orderId: snap.orderId, placedAt: snap.orderDate }], deps.config.tz);
+  const { year, sequence } = orderSequence(deps.db, snap.orderId);
+  return formatInvoiceNumber(format, sequence, year);
+}
+
+export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
   const snap = snapshotOrThrow(deps, snapshotId);
   const settings = getSettings(deps.db);
-  const next = peekNextNumber(deps.db, settings.numberFormat, now, deps.config.tz);
-  return renderPdf(deps, settings, snap, next.formatted, now, true);
+  return renderPdf(deps, settings, snap, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
 }
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
@@ -82,43 +91,38 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const total = invoiceTotals(items).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const cand = peekNextNumber(db, settings.numberFormat, now, config.tz);
-    const final = join(config.invoicesDir, invoiceFileName(cand.formatted));
-    // e.g. 'F/0001' after 'F-0001' under an older format: refuse rather than inherit that PDF
-    if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
-    const pdf = await renderPdf(deps, settings, snap, cand.formatted, now, false);
-    const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
-    let committed = false;
-    try {
-      await writeFile(tmp, pdf);
-      const won = transaction(db, () => {
-        const again = findInvoiceByOrder(db, snap.orderId);
-        if (again) throw new AlreadyInvoicedError(again.invoice_number);
-        if (peekNextNumber(db, settings.numberFormat, now, config.tz).value !== cand.value) return false;
-        setNextValue(db, cand.scope, cand.value + 1);
-        const stamp = now.toISOString();
-        const { lastInsertRowid } = db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
-          .run(cand.formatted, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
-        // plain INSERT, not upsert: a shipment already tied to another invoice must fail loudly
-        const up = db.prepare("INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,'none',NULL,?)");
-        for (const sid of snap.shipmentIds) up.run(lastInsertRowid, sid, stamp);
-        return true;
-      });
-      if (won) {
-        committed = true;
-        // COPYFILE_EXCL, not rename: never overwrite an existing file (hard links fail on some volumes)
-        try { await copyFile(tmp, final, constants.COPYFILE_EXCL); } catch (e) {
-          console.error(`invoice ${cand.formatted} is saved in the database but its PDF is still at ${tmp}`);
-          throw e;
-        }
-        await unlink(tmp).catch(() => {});
-        return { invoiceNumber: cand.formatted };
-      }
-    } finally {
-      // after commit the temp file may be the only copy of the PDF: keep it
-      if (!committed) await unlink(tmp).catch(() => {});
+  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.numberFormat);
+  const final = join(config.invoicesDir, invoiceFileName(invoiceNumber));
+  // e.g. a PDF left from an older format or a reset database: refuse rather than inherit it
+  if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
+  const pdf = await renderPdf(deps, settings, snap, invoiceNumber, now, false);
+  const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
+  let committed = false;
+  try {
+    await writeFile(tmp, pdf);
+    transaction(db, () => {
+      const again = findInvoiceByOrder(db, snap.orderId);
+      if (again) throw new AlreadyInvoicedError(again.invoice_number);
+      // compared as file stems: 'F/0001' and 'F-0001' would share one PDF
+      if ((db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber)))
+        throw new InvoiceNumberTakenError();
+      const stamp = now.toISOString();
+      const { lastInsertRowid } = db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
+        .run(invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
+      // plain INSERT, not upsert: a shipment already tied to another invoice must fail loudly
+      const up = db.prepare("INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,'none',NULL,?)");
+      for (const sid of snap.shipmentIds) up.run(lastInsertRowid, sid, stamp);
+    });
+    committed = true;
+    // COPYFILE_EXCL, not rename: never overwrite an existing file (hard links fail on some volumes)
+    try { await copyFile(tmp, final, constants.COPYFILE_EXCL); } catch (e) {
+      console.error(`invoice ${invoiceNumber} is saved in the database but its PDF is still at ${tmp}`);
+      throw e;
     }
+    await unlink(tmp).catch(() => {});
+    return { invoiceNumber };
+  } finally {
+    // after commit the temp file may be the only copy of the PDF: keep it
+    if (!committed) await unlink(tmp).catch(() => {});
   }
-  throw new Error('invoice number conflict');
 }

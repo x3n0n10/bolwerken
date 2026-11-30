@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS bol_uploads (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS bol_uploads_invoice ON bol_uploads(invoice_id);
-CREATE TABLE IF NOT EXISTS counters (scope TEXT PRIMARY KEY, next_value INTEGER NOT NULL);
+DROP TABLE IF EXISTS counters;
 CREATE TABLE IF NOT EXISTS order_index (order_id TEXT PRIMARY KEY, placed_at TEXT NOT NULL, day TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS order_index_day ON order_index(day);
 CREATE TABLE IF NOT EXISTS year_offsets (year INTEGER PRIMARY KEY, orders_before INTEGER NOT NULL);

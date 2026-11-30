@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { deleteLogo, errorText, getSettings, numberExample, samplePreview, saveSettings, uploadFont, uploadLogo, type SettingsView } from '../api.ts';
 import { useLoad } from '../useLoad.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
@@ -21,26 +21,21 @@ const TEXTS: [Text, string][] = [['headerText', 'Koptekst'], ['paymentLine', 'Be
 function Form({ view }: { view: SettingsView }) {
   const [s, setS] = useState(view.settings);
   const [fonts, setFonts] = useState(view.fonts);
-  const [next, setNext] = useState(String(view.next.value));
-  const [example, setExample] = useState<{ formatted?: string; error?: string }>({ formatted: view.next.formatted });
+  const [example, setExample] = useState<{ formatted?: string; error?: string }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<Blob | null>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setS((p) => ({ ...p, [k]: v })); setMsg(null); };
-  const baseNext = useRef(view.next.value); // last value known from the server
-  const nextNum = next.trim() === '' ? undefined : Number(next);
 
-  const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; } // the initial example comes with the view
     let stale = false;
-    const t = setTimeout(() => numberExample(s.numberFormat, nextNum).then((r) => !stale && setExample(r), (e) => !stale && setExample({ error: errorText(e) })), 300);
+    const t = setTimeout(() => numberExample(s.numberFormat).then((r) => !stale && setExample(r), (e) => !stale && setExample({ error: errorText(e) })), 300);
     return () => { stale = true; clearTimeout(t); };
-  }, [s.numberFormat, next]);
+  }, [s.numberFormat]);
 
   const { logoFile: _l, customFontFile: _c, ...writable } = s;
   const lines = s.extraLines.filter((l) => l.trim());
-  const body = () => ({ ...writable, extraLines: lines, ...(nextNum !== undefined && nextNum !== baseNext.current && { nextNumber: nextNum }) });
+  const body = () => ({ ...writable, extraLines: lines });
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
 
   // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
@@ -59,7 +54,7 @@ function Form({ view }: { view: SettingsView }) {
   const tooManyLines = lines.length > 6;
   const save = () => run(async () => {
     const v = await saveSettings(body());
-    setS(v.settings); setNext(String(v.next.value)); baseNext.current = v.next.value; setMsg({ ok: true, text: 'Opgeslagen' });
+    setS(v.settings); setMsg({ ok: true, text: 'Opgeslagen' });
   });
 
   return (
@@ -111,9 +106,6 @@ function Form({ view }: { view: SettingsView }) {
       <Section title="Factuurnummer">
         <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
           <input className={input} placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
-        </Field>
-        <Field label="Volgend nummer">
-          <input className={input} inputMode="numeric" value={next} onChange={(e) => { setNext(e.target.value); setMsg(null); }} />
         </Field>
         <p aria-live="polite">Voorbeeld: {example.error ? <span className="text-red-700">{example.error}</span> : <strong>{example.formatted}</strong>}</p>
       </Section>
