@@ -26,7 +26,8 @@ const header = (i: InvoiceInput) => {
 const meta = (i: InvoiceInput, items: OrderItem[]) => {
   const ship = latestShipDate(items);
   const rows = [['Factuurnummer', i.invoiceNumber], ['Factuurdatum', formatDate(i.invoiceDate, i.tz)],
-    ['Leverdatum', ship ? formatDate(ship, i.tz) : ''], ['Bestelnummer bol', i.snapshot.orderId]];
+    ['Leverdatum', ship ? formatDate(ship, i.tz) : ''], ['Bestelnummer bol', i.snapshot.orderId],
+    ['Uw referentie', i.snapshot.customer.orderReference ?? '']];
   return `<dl class="meta">${rows.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
 };
 

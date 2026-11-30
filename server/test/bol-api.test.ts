@@ -52,6 +52,7 @@ test('business order sets company and vatNumber', async () => {
   const c = (await api.getOrder('1000002')).customer;
   assert.equal(c.company, 'Voorbeeld BV');
   assert.equal(c.vatNumber, 'NL000000000B01');
+  assert.equal(c.orderReference, 'PO-4711');
 });
 
 test('falls back to shipmentDetails without billingDetails', async () => {

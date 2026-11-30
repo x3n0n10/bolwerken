@@ -3,7 +3,7 @@ import type { BolClient } from './client.ts';
 import type { Customer, InvoiceRequest, OrderData, OrderItem } from './types.ts';
 
 // All bol v10 field names live in this file.
-type Party = { firstName?: string; surname?: string; company?: string; vatNumber?: string;
+type Party = { firstName?: string; surname?: string; company?: string; vatNumber?: string; orderReference?: string;
   streetName?: string; houseNumber?: string; houseNumberExtension?: string;
   zipCode?: string; city?: string; countryCode?: string };
 type RawOrder = { orderId: string; orderPlacedDateTime: string; billingDetails?: Party; shipmentDetails?: Party;
@@ -30,6 +30,8 @@ function toCustomer(o: RawOrder): Customer {
   };
   if (p.company) c.company = p.company;
   if (p.vatNumber) c.vatNumber = p.vatNumber;
+  const ref = p.orderReference?.trim();
+  if (ref) c.orderReference = ref;
   return c;
 }
 

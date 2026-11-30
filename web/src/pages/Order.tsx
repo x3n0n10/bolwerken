@@ -45,6 +45,7 @@ export default function Order() {
         </address>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 text-sm text-slate-600">
           <dt>Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
+          {c.orderReference && <><dt>Referentie klant</dt><dd>{c.orderReference}</dd></>}
           {dates.length > 0 && <><dt>Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
         </dl>
       </section>

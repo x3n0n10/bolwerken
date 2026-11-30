@@ -79,3 +79,8 @@ test('discounted item: paid unit price, line total from totalPrice, incl. kortin
   assert.ok(h.includes(formatEuro(1667)) && h.includes(formatEuro(834)));
   assert.ok(!render().includes('incl. korting'));
 });
+
+test('customer reference shown in meta only when bol gives one', () => {
+  assert.match(render({ snapshot: { customer: { ...snap.customer, orderReference: 'PO-<1>' } } }), /<dt>Uw referentie<\/dt><dd>PO-&lt;1&gt;<\/dd>/);
+  assert.ok(!render().includes('Uw referentie'));
+});

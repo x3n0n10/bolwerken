@@ -1,6 +1,6 @@
 import type { Cents } from '../money.ts';
 
-export interface Customer { company?: string; vatNumber?: string; name: string;
+export interface Customer { company?: string; vatNumber?: string; orderReference?: string /* the customer's own reference */; name: string;
   street: string; postalCode: string; city: string; countryCode: string }
 export interface OrderItem { orderItemId: string; ean: string; title: string; unitPrice: Cents;
   totalPrice: Cents; // what the customer paid for all `quantity` units, after discounts
