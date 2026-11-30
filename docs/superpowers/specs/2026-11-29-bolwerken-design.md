@@ -19,7 +19,7 @@ phone, and every issued invoice is kept and can be found again.
 
 - Show open invoice requests from bol; also allow lookup by bol order number.
 - Show a short order overview, then an exact preview of the invoice.
-- On confirm: assign the next invoice number, render the PDF, save it, record
+- On confirm: assign the order's invoice number, render the PDF, save it, record
   it in the history.
 - After confirm: download the PDF, print it, or upload it to bol for that
   order's shipment.
@@ -178,12 +178,12 @@ goes through the OS share/print sheet.
 ### Confirm (the critical step)
 
 1. Refuse if an invoice already exists for this order.
-2. Compute the candidate number from the counter (no write yet).
+2. Compute the order's number from the order index (see Order index).
 3. Render the PDF outside any transaction and write it to a temp file in
    `/invoices`.
-4. In one short SQLite transaction: check the counter still equals the
-   candidate and the order still has no invoice, increment the counter,
-   insert the history row. Then rename the temp file to
+4. In one short SQLite transaction: check the order still has no invoice and
+   the number is still free, insert the history row. Then rename the temp
+   file to
    `/invoices/<invoice-number>.pdf`.
 5. If step 4's check fails (a concurrent confirm), delete the temp file and
    start again at step 1. If rendering fails, nothing was written.
@@ -192,6 +192,37 @@ Double-clicks and two open tabs end up with one invoice, thanks to the unique
 constraints and the check in step 4. The write lock is only held for
 milliseconds.
 
+### Order index (invoice numbers follow the order count)
+
+A handles about 5000 orders a year and only a handful ask for an invoice. The
+invoice number is the order's position in its year: the 100th order placed in
+2026 gets `2026-0100`, whenever it is invoiced. Cancelled orders count, and so
+do orders fulfilled by bol, matching the order count in bol's dashboard.
+
+bol's order list (`GET /retailer/orders`) only reaches back 3 months, so the
+app keeps its own index:
+
+- **Sync.** On start, every hour, and before a preview or confirm: for each day from the last synced
+  day (minus one) up to today, but at most 90 days back: `GET /retailer/orders`
+  with `status=ALL`, `fulfilment-method=ALL`, `latest-change-date=<day>`, all
+  pages. Each order's `orderId` and `orderPlacedDateTime` are upserted into
+  `order_index`. Every order changes on the day it is placed, so querying
+  every day misses none. The first sync records the coverage start (today − 89
+  days).
+- **Offsets.** For each year that started before the coverage start, Settings
+  asks: "Orders in <year> placed before <coverage start>". A reads it once
+  from the bol dashboard.
+- **Number.** Sequence = offset for the order's year + the order's rank among
+  that year's indexed orders, ordered by (placed_at, order_id), years in the
+  configured TZ. An order not yet in the index is added from the order data
+  it was loaded with.
+- **Refusals** (clear Dutch message, nothing issued): the year's offset is
+  missing; the order was placed before the coverage start; the sync has a gap
+  (the app was off for more than 90 days); the number is already used (e.g.
+  after a wrong offset or a format change).
+- Numbers are unique per order but not issued in order (order 100 may be
+  invoiced after order 150).
+
 ### Data (SQLite)
 
 - `invoices`: id, invoice_number (unique), order_number (unique), customer_name,
@@ -199,8 +230,10 @@ milliseconds.
   invoice_number.
 - `bol_uploads`: invoice_id, shipment_id (unique), status, process_id,
   updated_at. One row per shipment.
-- `counters`: scope (unique; the year like `2026` when the format contains a
-  year placeholder, else `global`), next_value.
+- `order_index`: order_id (unique), placed_at (ISO). Every bol order, only
+  these two fields (see Order index).
+- `year_offsets`: year (unique), orders_before (number of orders that year
+  placed before the index's coverage start).
 - `settings`: key/value for user-edited config only (company details, texts,
   colour, font, logo path, number format).
 - Thumbnail cache: product images by EAN (product data, not order data), on
@@ -264,12 +297,10 @@ The user wants the new one to look significantly better than the current one.
   footer.
 - Invoice numbering: one format string. Literal text is the prefix/suffix;
   placeholders are `{YYYY}`, `{YY}` and `{NUMBER:n}` (zero-padded to n digits).
-  Example: `F{YYYY}-{NUMBER:4}` gives `F2026-0001`. If the format contains a
-  year placeholder, each year has its own counter starting at 1 (so it
-  restarts every January); otherwise one counter runs forever. Plus a "next
-  number" field for the current counter. The screen shows a live example of
-  the next number. Saving a format or next number that could produce a number
-  already in `invoices` is refused. Allowed characters in the result: letters,
+  Example: `F{YYYY}-{NUMBER:4}` gives `F2026-0100` for the 100th order placed
+  in 2026. The year placeholder is required and means the order's year;
+  `{NUMBER:n}` is the order's sequence in that year (see Order index). The
+  screen shows a live example. Allowed characters in the result: letters,
   digits, `-`, `_`, `/` (`/` is replaced by `-` in the filename).
 - Changes only affect invoices issued afterwards; stored PDFs never change.
 - A "sample invoice" preview on the settings screen using fake data.
@@ -307,7 +338,7 @@ The user wants the new one to look significantly better than the current one.
   write endpoint (today: invoice upload) can ever be called; enforced in the
   client, not just the UI), `BOL_DEMO` (default `false`; when `true` use bol's demo environment
   and its demo data), optional `TZ` (default Europe/Amsterdam; used for invoice
-  dates and the yearly counter reset).
+  dates and the order's year).
 
 ### Development and testing
 
@@ -317,8 +348,8 @@ The user wants the new one to look significantly better than the current one.
 - Real credentials only with `READ_ONLY=true`: used to read real orders and
   invoice requests, to settle the open item about consumer
   requests. Never an upload during development.
-- Unit tests at least for: money/VAT, number formatting and counters (incl.
-  year rollover and refusal of colliding settings), the confirm race (two
+- Unit tests at least for: money/VAT, number formatting, the order index (sync
+  window, ranking, year boundary in TZ, offsets, every refusal), the confirm race (two
   concurrent confirms produce one invoice), shipped/cancelled item filtering,
   READ_ONLY blocking uploads.
 - `/healthz` endpoint for the container healthcheck: process up and DB
