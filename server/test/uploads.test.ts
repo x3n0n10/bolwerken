@@ -9,7 +9,7 @@ import { AssetCache } from '../src/assets.ts';
 import { BolError, ReadOnlyError } from '../src/bol/client.ts';
 import { loadConfig } from '../src/config.ts';
 import { listUploads, openDb, upsertUpload } from '../src/db.ts';
-import { invoiceFileName, InvoiceNotFoundError, NoShipmentsError, PdfTooLargeError } from '../src/invoices.ts';
+import { invoiceFileName, InvoiceNotFoundError, NoInvoiceRequestError, NoShipmentsError, PdfTooLargeError } from '../src/invoices.ts';
 import { apiErrorHandler } from '../src/http/errors.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 import { refreshPolling, resumePolling, settled, startUpload, type UploadDeps } from '../src/uploads.ts';
@@ -17,7 +17,7 @@ import { refreshPolling, resumePolling, settled, startUpload, type UploadDeps } 
 type Status = 'pending' | 'success' | 'failure';
 const NUMBER = '2026/0001';
 
-function setup(opts: { shipments?: string[]; statuses?: (id: string, call: number) => Status; pdfBytes?: number; env?: Record<string, string> } = {}) {
+function setup(opts: { requested?: boolean; shipments?: string[]; statuses?: (id: string, call: number) => Status; pdfBytes?: number; env?: Record<string, string> } = {}) {
   const shipments = opts.shipments ?? ['S1', 'S2'];
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')), ...opts.env });
@@ -31,6 +31,7 @@ function setup(opts: { shipments?: string[]; statuses?: (id: string, call: numbe
   const api: UploadDeps['api'] = {
     uploadInvoice: async (s: string) => { uploaded.push(s); return `P-${s}`; },
     getProcessStatus: async (p: string) => { const n = (calls.get(p) ?? 0) + 1; calls.set(p, n); return (opts.statuses ?? (() => 'success'))(p, n); },
+    listInvoiceRequests: async () => opts.requested === false ? [] : [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '' }],
   };
   let t = 1_000_000;
   const sleeps: number[] = [];
@@ -46,6 +47,12 @@ test('two shipments -> two uploads, polled to success', async () => {
   assert.deepEqual(t.uploaded, ['S1', 'S2']);
   assert.deepEqual(listUploads(t.db, t.id).map((r) => [r.status, r.process_id]), [['success', 'P-S1'], ['success', 'P-S2']]);
   assert.deepEqual(t.sleeps, [2000]);
+});
+
+test('no open bol invoice request -> refused, nothing uploaded', async () => {
+  const t = setup({ requested: false });
+  await assert.rejects(startUpload(t.deps, NUMBER), NoInvoiceRequestError);
+  assert.deepEqual(t.uploaded, []);
 });
 
 test('existing success row is skipped on retry', async () => {
@@ -161,7 +168,7 @@ test('refresh polls once immediately: response shows fresh status', async () => 
 });
 
 function server(t: ReturnType<typeof setup>) {
-  const services = { orderSync: { sync: async () => {} }, api: { ...t.api, getOrder: async () => { throw new Error('unused'); }, listInvoiceRequests: async () => [] },
+  const services = { orderSync: { sync: async () => {} }, api: { ...t.api, getOrder: async () => { throw new Error('unused'); } },
     renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) }, thumbs: { getMany: async () => ({}) },
     snapshots: new SnapshotStore(), assets: new AssetCache(t.db, t.config.dataDir) };
   const s = createApp({ config: t.config, db: t.db, ...services }).listen(0);

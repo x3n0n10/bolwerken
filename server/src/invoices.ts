@@ -20,6 +20,7 @@ export class NothingToInvoiceError extends Error {}
 export class SettingsIncompleteError extends Error {}
 export class InvoiceNotFoundError extends Error {}
 export class NoShipmentsError extends Error {}
+export class NoInvoiceRequestError extends Error {}
 export class PdfTooLargeError extends Error {}
 export class InvoiceFileExistsError extends Error {}
 export class InvoiceNumberTakenError extends Error {}

@@ -255,8 +255,22 @@ test('confirm creates one bol_uploads row (status none) per shipment', async () 
   const detail = await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json();
   assert.deepEqual(detail.uploads.map((u: { shipment_id: string; status: string }) => [u.shipment_id, u.status]), [['S1', 'none'], ['S2', 'none']]);
   assert.equal(listUploads(t.db, detail.id).length, 2);
+  assert.equal(detail.requested, true);
   assert.equal((await (await fetch(`${t.base}/api/invoices`)).json())[0].uploadStatus, 'none');
   t.close();
+});
+
+test('invoice detail: requested is false without an open bol request, and when bol is unreachable', async () => {
+  const t = setup();
+  const { invoiceNumber } = await (await t.post(`/api/snapshots/${await t.load('1000002')}/confirm`, {})).json();
+  assert.equal((await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json()).requested, false);
+  const real = api.listInvoiceRequests;
+  api.listInvoiceRequests = async () => { throw new Error('down'); };
+  try {
+    const r = await fetch(`${t.base}/api/invoices/${invoiceNumber}`);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).requested, false);
+  } finally { api.listInvoiceRequests = real; t.close(); }
 });
 
 test('history row stores the items total and company as customer name', async () => {

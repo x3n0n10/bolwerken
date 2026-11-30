@@ -3,10 +3,10 @@ import type { BolApi } from './bol/api.ts';
 import { isBolClientError, ReadOnlyError } from './bol/client.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByNumber, listProcessingInvoiceIds, listUploads, upsertUpload, type Db } from './db.ts';
-import { InvoiceNotFoundError, NoShipmentsError, readInvoicePdf } from './invoices.ts';
+import { InvoiceNotFoundError, NoInvoiceRequestError, NoShipmentsError, readInvoicePdf } from './invoices.ts';
 
 export type UploadDeps = {
-  config: Config; db: Db; api: Pick<BolApi, 'uploadInvoice' | 'getProcessStatus'>;
+  config: Config; db: Db; api: Pick<BolApi, 'uploadInvoice' | 'getProcessStatus' | 'listInvoiceRequests'>;
   sleep?: (ms: number) => Promise<unknown>; now?: () => number; // injected by tests
 };
 
@@ -66,17 +66,18 @@ export async function startUpload(deps: UploadDeps, invoiceNumber: string): Prom
   if (!inv) throw new InvoiceNotFoundError();
   let p = uploading.get(inv.id);
   if (!p) {
-    p = upload(deps, inv.id, invoiceNumber).finally(() => uploading.delete(inv.id));
+    p = upload(deps, inv.id, invoiceNumber, inv.order_number).finally(() => uploading.delete(inv.id));
     uploading.set(inv.id, p);
   }
   return p;
 }
 
-async function upload(deps: UploadDeps, invoiceId: number, invoiceNumber: string): Promise<number> {
+async function upload(deps: UploadDeps, invoiceId: number, invoiceNumber: string, orderId: string): Promise<number> {
   const rows = listUploads(deps.db, invoiceId);
   if (!rows.length) throw new NoShipmentsError();
   const todo = rows.filter((r) => r.status !== 'success' && r.status !== 'processing');
   if (!todo.length) { refreshPolling(deps, invoiceId); return invoiceId; } // e.g. after a restart
+  if (!(await deps.api.listInvoiceRequests()).some((x) => x.orderId === orderId)) throw new NoInvoiceRequestError();
   const pdf = new Uint8Array(await readInvoicePdf(deps, invoiceNumber, MAX_PDF));
   try {
     // sequential: bol rate-limits; a ReadOnlyError or 5xx/network error aborts the rest

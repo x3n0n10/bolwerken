@@ -41,8 +41,9 @@ export default function Invoice() {
         <a className="btn-primary" href={invoicePdfUrl(number, true)}>Downloaden</a>
         {/* the browser's PDF viewer prints; a hidden iframe prints blank or fails silently */}
         <button className="btn-secondary" onClick={() => window.open(invoicePdfUrl(number), '_blank')}>Afdrukken</button>
-        {!allDone && <button className="btn-secondary" disabled={busy || readOnly} onClick={() => run(upload)}><Bol>Uploaden naar bol</Bol></button>}
+        {!allDone && <button className="btn-secondary" disabled={busy || readOnly || !inv.data.requested} onClick={() => run(upload)}><Bol>Uploaden naar bol</Bol></button>}
       </div>
+      {!allDone && !readOnly && !inv.data.requested && <p className="text-sm text-slate-600"><Bol>Uploaden kan alleen bij een open factuurverzoek van bol.</Bol></p>}
       {readOnly && <p className="text-sm text-slate-600"><Bol>Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</Bol></p>}
       {inv.error && <p className="text-sm text-slate-600">Kon status niet verversen.</p>}
       {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
