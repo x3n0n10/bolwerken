@@ -2,6 +2,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Manual run on any branch pushes the :dev test image.
+  workflow_dispatch:
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -22,7 +24,8 @@ jobs:
           images: ghcr.io/x3n0n10/bolwerken
           tags: |
             type=semver,pattern={{version}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
+            type=raw,value=dev,enable=${{ github.event_name == 'workflow_dispatch' }}
       - uses: docker/build-push-action@v6
         with:
           context: .

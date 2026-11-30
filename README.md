@@ -57,6 +57,9 @@ cd web && npm ci && npm test && npm run build
 
 `node server/test/dev-server.ts` runs a fake bol API for local work.
 
+Test image: Actions > Release > Run workflow, pick a branch. It pushes
+`ghcr.io/x3n0n10/bolwerken:dev`; use that tag in compose and `docker compose pull`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
