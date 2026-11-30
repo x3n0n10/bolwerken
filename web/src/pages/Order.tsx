@@ -21,9 +21,10 @@ export default function Order() {
   const c = order.customer;
   const shipped = invoiceableItems(order);
   const dates = shipDates(shipped);
+  const total = formatEuro(invoiceTotals(shipped).total);
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-semibold">Bestelling {order.orderId}</h1>
+      <h1 className="title tabular-nums">Bestelling {order.orderId}</h1>
 
       {existingInvoice && (
         <div className="note-warn">
@@ -38,51 +39,53 @@ export default function Order() {
         </div>
       )}
 
-      <section className="card">
-        <address className="not-italic">
-          {c.company && <div className="font-medium">{c.company}</div>}
-          <div className={c.company ? '' : 'font-medium'}>{c.name}</div>
-          <div>{c.street}</div>
-          <div>{c.postalCode} {c.city}, {c.countryCode}</div>
-          {c.vatNumber && <div className="text-muted">BTW {c.vatNumber}</div>}
-        </address>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 text-sm text-muted">
-          <dt>Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
-          {c.orderReference && <><dt>Referentie klant</dt><dd>{c.orderReference}</dd></>}
-          {dates.length > 0 && <><dt>Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
-        </dl>
-      </section>
-
-      <ul className="space-y-2">
-        {order.items.map((i) => {
-          const cancelled = i.quantityCancelled >= i.quantity;
-          const thumb = order.thumbnails[i.ean];
-          return (
-            <li key={i.orderItemId} className={`card flex items-center gap-3 ${cancelled ? 'opacity-50' : ''}`}>
-              {thumb ? <img src={thumb} alt="" className="h-14 w-14 shrink-0 rounded object-contain" /> : <div className="h-14 w-14 shrink-0 rounded bg-muted/15" />}
-              <div className="min-w-0 flex-1">
-                <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
-                <div className="text-sm text-muted">EAN {i.ean}</div>
-                <div className="text-sm text-muted">
-                  {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
-                  {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
+      <div className="space-y-5 md:grid md:grid-cols-[1.5fr_1fr] md:items-start md:gap-6 md:space-y-0">
+        <div className="group">
+          <div className="row py-3">
+            <address className="not-italic">
+              {c.company && <div className="font-medium">{c.company}</div>}
+              <div className={c.company ? '' : 'font-medium'}>{c.name}</div>
+              <div>{c.street}</div>
+              <div>{c.postalCode} {c.city}, {c.countryCode}</div>
+              {c.vatNumber && <div className="text-muted">BTW {c.vatNumber}</div>}
+            </address>
+          </div>
+          {order.items.map((i) => {
+            const cancelled = i.quantityCancelled >= i.quantity;
+            const thumb = order.thumbnails[i.ean];
+            return (
+              <div key={i.orderItemId} className={`row py-3 ${cancelled ? 'opacity-50' : ''}`}>
+                {thumb ? <img src={thumb} alt="" className="h-[50px] w-[50px] shrink-0 rounded-xl object-contain" /> : <div className="h-[50px] w-[50px] shrink-0 rounded-xl bg-sep/60" />}
+                <div className="min-w-0 flex-1">
+                  <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
+                  <div className="text-sm text-muted">EAN {i.ean}</div>
+                  <div className="text-sm text-muted">
+                    {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
+                    {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
+                  </div>
                 </div>
               </div>
-            </li>
-          );
-        })}
-      </ul>
+            );
+          })}
+        </div>
 
-      <p className="flex justify-between font-semibold">
-        <span>Totaal (verzonden artikelen)</span>
-        <span>{formatEuro(invoiceTotals(shipped).total)}</span>
-      </p>
-
-      {!existingInvoice && shipped.length > 0 && (
-        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(previewPath(orderId, snapshotId), { viewTransition: true })}>
-          Factuur maken
-        </button>
-      )}
+        <aside className="card space-y-4 md:sticky md:top-6">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-muted">Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
+            {c.orderReference && <><dt className="text-muted">Referentie klant</dt><dd>{c.orderReference}</dd></>}
+            {dates.length > 0 && <><dt className="text-muted">Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
+          </dl>
+          <p className="flex justify-between font-semibold">
+            <span>Totaal (verzonden artikelen)</span>
+            <span className="tabular-nums">{total}</span>
+          </p>
+          {!existingInvoice && shipped.length > 0 && (
+            <button className="btn-primary w-full" onClick={() => nav(previewPath(orderId, snapshotId), { viewTransition: true })}>
+              Factuur maken
+            </button>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

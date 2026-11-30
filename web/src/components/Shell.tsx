@@ -67,7 +67,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="glass sticky top-0 [view-transition-name:navbar] z-30 border-x-0 border-t-0 px-2.5 pt-[env(safe-area-inset-top)] md:hidden"><BackLink /></div>
       )}
       {/* Safe-area top only where no bar above main already covers it. */}
-      <main className={`${hero ? '' : 'page'} pb-[calc(env(safe-area-inset-bottom)+96px)] md:pb-6 ${hero ? 'pt-0' : level === 0 ? 'pt-[calc(env(safe-area-inset-top)+1.5rem)] md:pt-6' : 'pt-6'}`}>
+      <main className={`${hero ? '' : 'page'} ${meta?.wide ? 'md:max-w-[900px]' : ''} pb-[calc(env(safe-area-inset-bottom)+96px)] md:pb-6 ${hero ? 'pt-0' : level === 0 ? 'pt-[calc(env(safe-area-inset-top)+1.5rem)] md:pt-6' : 'pt-6'}`}>
+        {level > 0 && <BackLink className="hidden md:inline-flex" />}
         {children}
       </main>
       <nav className="glass fixed [view-transition-name:tabbar] bottom-[calc(env(safe-area-inset-bottom)+10px)] left-[14px] right-[14px] z-40 flex rounded-full p-1.5 md:hidden">

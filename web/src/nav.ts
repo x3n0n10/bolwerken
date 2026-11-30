@@ -6,12 +6,13 @@ export type RouteMeta = {
   tab: Tab;
   level: 0 | 1 | 2 | 3;
   hero?: true;
+  wide?: true;
   parent?: { label: string; to: (params: Record<string, string | undefined>) => string };
 };
 
 export const ROUTES = [
   { path: '/', tab: 'start', level: 0, hero: true },
-  { path: '/bestelling/:orderId', tab: 'start', level: 1, parent: { label: 'Start', to: () => '/' } },
+  { path: '/bestelling/:orderId', tab: 'start', level: 1, wide: true, parent: { label: 'Start', to: () => '/' } },
   { path: '/bestelling/:orderId/voorbeeld', tab: 'start', level: 2, parent: { label: 'Bestelling', to: (p) => orderPath(p.orderId!) } },
   { path: '/factuur/:number', tab: 'historie', level: 3, parent: { label: 'Historie', to: () => '/historie' } },
   { path: '/historie', tab: 'historie', level: 0 },

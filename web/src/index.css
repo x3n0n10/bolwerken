@@ -37,6 +37,7 @@
   .paper { @apply bg-white; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
   .note-info { @apply rounded-card bg-tint/10 p-4 text-fg; }
   .hero { @apply text-white; background: radial-gradient(120% 90% at 85% 0%, rgb(59 91 255 / .9) 0%, transparent 55%), linear-gradient(160deg, rgb(var(--hero-1)), rgb(var(--hero-2))); }
+  .title { @apply text-[26px] font-bold tracking-tight; }
   .page { @apply mx-auto max-w-3xl px-4; }
   .glass {
     @apply border bg-card/70; border-color: var(--glass-line);

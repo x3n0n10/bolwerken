@@ -37,7 +37,7 @@ export default function Invoice() {
   };
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Factuur {inv.data.invoice_number}</h1>
+      <h1 className="title tabular-nums">Factuur {inv.data.invoice_number}</h1>
       <div className="flex flex-wrap gap-2">
         <a className="btn-primary" href={invoicePdfUrl(number, true)}>Downloaden</a>
         {/* the browser's PDF viewer prints; a hidden iframe prints blank or fails silently */}

@@ -23,7 +23,7 @@ export default function PdfView({ data }: { data: Blob }) {
         const canvas = document.createElement('canvas');
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.className = 'mb-3 w-full rounded paper';
+        canvas.className = 'mb-3 w-full rounded-md paper';
         await page.render({ canvas, viewport }).promise;
         if (dead) return;
         if (n === 1) { old.forEach((c) => c.remove()); setState('ready'); }
