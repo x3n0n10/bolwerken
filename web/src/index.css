@@ -54,15 +54,20 @@
 @keyframes vt-lift-in { from { opacity: 0; transform: translateY(12px); } }
 /* Bars look the same on both pages: no cross-fade (navbar keeps the default fade, it appears/disappears). */
 ::view-transition-old(tabbar), ::view-transition-old(topbar) { display: none; }
-::view-transition-new(tabbar), ::view-transition-new(topbar) { animation: none; }
+::view-transition-new(tabbar), ::view-transition-new(topbar),
+::view-transition-group(tabbar), ::view-transition-group(topbar) { animation: none; }
 @media (max-width: 767px) {
   html[data-nav=push]::view-transition-new(root) { animation: vt-from-right 450ms cubic-bezier(.32,.72,0,1) both; }
   html[data-nav=push]::view-transition-old(root) { animation: vt-to-left 450ms cubic-bezier(.32,.72,0,1) both; }
   /* Mirror image: the incoming page sits underneath, so it must be drawn first. */
   html[data-nav=back]::view-transition-new(root) { animation: vt-from-left 450ms cubic-bezier(.32,.72,0,1) both; }
   html[data-nav=back]::view-transition-old(root) { animation: vt-to-right 450ms cubic-bezier(.32,.72,0,1) both; z-index: 1; }
+  /* The UA default plus-lighter would wash out the overlap of two sliding pages. */
+  html[data-nav=push]::view-transition-old(root), html[data-nav=push]::view-transition-new(root),
+  html[data-nav=back]::view-transition-old(root), html[data-nav=back]::view-transition-new(root) { mix-blend-mode: normal; }
   html[data-nav=fade]::view-transition-new(root) { animation: vt-fade-in 200ms ease both; }
   html[data-nav=fade]::view-transition-old(root) { animation: vt-fade-out 200ms ease both; }
+  html[data-nav=pop]::view-transition-old(root), html[data-nav=pop]::view-transition-new(root) { animation: none; }
 }
 @media (min-width: 768px) {
   ::view-transition-new(root) { animation: vt-lift-in 250ms ease-out both; }
