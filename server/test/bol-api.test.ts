@@ -55,6 +55,12 @@ test('business order sets company and vatNumber', async () => {
   assert.equal(c.orderReference, 'PO-4711');
 });
 
+test('customer reference equal to the bol order number is dropped', async () => {
+  const o = fx('order-business');
+  const { api } = fake({ 'GET /retailer/orders/1000002': { ...o, billingDetails: { ...o.billingDetails, orderReference: ' 1000 002 ' } }, 'GET /retailer/shipments': noShip });
+  assert.equal((await api.getOrder('1000002')).customer.orderReference, undefined);
+});
+
 test('falls back to shipmentDetails without billingDetails', async () => {
   const { api } = fake({ 'GET /retailer/orders/1000003': fx('order-partial'), 'GET /retailer/shipments': noShip });
   const c = (await api.getOrder('1000003')).customer;

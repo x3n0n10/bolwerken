@@ -31,7 +31,7 @@ function toCustomer(o: RawOrder): Customer {
   if (p.company) c.company = p.company;
   if (p.vatNumber) c.vatNumber = p.vatNumber;
   const ref = p.orderReference?.trim();
-  if (ref) c.orderReference = ref;
+  if (ref && normalizeOrderId(ref) !== o.orderId) c.orderReference = ref; // customers often just repeat the bol order number
   return c;
 }
 
