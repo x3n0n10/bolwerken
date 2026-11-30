@@ -13,8 +13,8 @@ export default function Order() {
   const tz = useTz();
   const { data: view, error, reload } = useLoad((s) => getOrder(orderId, s), [orderId]);
 
-  if (error) return <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
-  if (!view) return <p className="text-slate-600"><Bol>bol is druk, even geduld…</Bol></p>;
+  if (error) return <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
+  if (!view) return <p className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>;
 
   const { order, existingInvoice, unshippedCount, snapshotId } = view;
   const c = order.customer;
@@ -25,13 +25,13 @@ export default function Order() {
       <h1 className="text-xl font-semibold">Bestelling {order.orderId}</h1>
 
       {existingInvoice && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <div className="note-warn">
           Voor deze bestelling bestaat al factuur{' '}
-          <Link className="font-medium text-blue-700 underline" to={`/factuur/${encodeURIComponent(existingInvoice)}`}>{existingInvoice}</Link>.
+          <Link className="font-medium text-tint underline" to={`/factuur/${encodeURIComponent(existingInvoice)}`}>{existingInvoice}</Link>.
         </div>
       )}
       {unshippedCount > 0 && (
-        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <div role="alert" className="note-warn">
           {shipped.length === 0 ? 'Er is nog niets verzonden; een factuur kan pas na verzending.'
             : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`}
         </div>
@@ -43,9 +43,9 @@ export default function Order() {
           <div className={c.company ? '' : 'font-medium'}>{c.name}</div>
           <div>{c.street}</div>
           <div>{c.postalCode} {c.city}, {c.countryCode}</div>
-          {c.vatNumber && <div className="text-slate-600">BTW {c.vatNumber}</div>}
+          {c.vatNumber && <div className="text-muted">BTW {c.vatNumber}</div>}
         </address>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 text-sm text-slate-600">
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 text-sm text-muted">
           <dt>Besteld</dt><dd>{formatDate(order.orderDate, tz)}</dd>
           {c.orderReference && <><dt>Referentie klant</dt><dd>{c.orderReference}</dd></>}
           {dates.length > 0 && <><dt>Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
@@ -58,11 +58,11 @@ export default function Order() {
           const thumb = order.thumbnails[i.ean];
           return (
             <li key={i.orderItemId} className={`card flex items-center gap-3 ${cancelled ? 'opacity-50' : ''}`}>
-              {thumb ? <img src={thumb} alt="" className="h-14 w-14 shrink-0 rounded object-contain" /> : <div className="h-14 w-14 shrink-0 rounded bg-slate-100" />}
+              {thumb ? <img src={thumb} alt="" className="h-14 w-14 shrink-0 rounded object-contain" /> : <div className="h-14 w-14 shrink-0 rounded bg-muted/15" />}
               <div className="min-w-0 flex-1">
                 <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
-                <div className="text-sm text-slate-600">EAN {i.ean}</div>
-                <div className="text-sm text-slate-600">
+                <div className="text-sm text-muted">EAN {i.ean}</div>
+                <div className="text-sm text-muted">
                   {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
                   {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
                 </div>

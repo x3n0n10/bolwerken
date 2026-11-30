@@ -7,9 +7,8 @@ import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 import { Bol } from '../components/Bol.tsx';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
-const input = 'min-h-[44px] w-full rounded-lg border border-slate-300 px-3';
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
-  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-slate-600"><Bol>{hint}</Bol></span>}</label>
+  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-muted"><Bol>{hint}</Bol></span>}</label>
 );
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="card space-y-3"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>
@@ -67,22 +66,22 @@ function Form({ view }: { view: SettingsView }) {
   return (
     <form className="space-y-4 pb-20 sm:pb-0" onSubmit={(e) => { e.preventDefault(); if (!tooManyLines) save(); }}>
       <h1 className="text-xl font-semibold">Instellingen</h1>
-      <p className="rounded-lg bg-blue-50 p-3 text-blue-900">Wijzigingen gelden alleen voor nieuwe facturen. Bestaande facturen blijven ongewijzigd.</p>
+      <p className="note-info">Wijzigingen gelden alleen voor nieuwe facturen. Bestaande facturen blijven ongewijzigd.</p>
 
       <Section title="Bedrijf">
         {COMPANY.map(([k, label, req]) => (
           <Field key={k} label={req ? `${label} (verplicht)` : label}>
-            <input className={input} required={req} value={s[k]} onChange={(e) => set(k, e.target.value)} />
+            <input className="field" required={req} value={s[k]} onChange={(e) => set(k, e.target.value)} />
           </Field>
         ))}
         <Field label="Extra regels" hint="Maximaal 6 regels, bijvoorbeeld telefoonnummer of website.">
-          <textarea className={`${input} py-2`} rows={3} value={s.extraLines.join('\n')} onChange={(e) => set('extraLines', e.target.value.split('\n'))} />
-          {tooManyLines && <span role="alert" className="block text-sm text-red-700">Maximaal 6 regels.</span>}
+          <textarea className="field rounded-card py-2" rows={3} value={s.extraLines.join('\n')} onChange={(e) => set('extraLines', e.target.value.split('\n'))} />
+          {tooManyLines && <span role="alert" className="block text-sm text-err">Maximaal 6 regels.</span>}
         </Field>
       </Section>
 
       <Section title="Logo">
-        <p className="text-slate-600">{s.logoFile ? 'Er is een logo ingesteld.' : 'Nog geen logo.'} PNG, JPEG of SVG, maximaal 1 MB.</p>
+        <p className="text-muted">{s.logoFile ? 'Er is een logo ingesteld.' : 'Nog geen logo.'} PNG, JPEG of SVG, maximaal 1 MB.</p>
         <input type="file" aria-label="Logo kiezen" accept="image/png,image/jpeg,image/svg+xml" disabled={busy}
           onChange={pick(uploadLogo, 'Logo geüpload')} />
         {s.logoFile && <button type="button" className="btn-secondary" disabled={busy}
@@ -91,7 +90,7 @@ function Form({ view }: { view: SettingsView }) {
 
       <Section title="Lettertype">
         <Field label="Lettertype">
-          <select className={input} value={s.font} onChange={(e) => set('font', e.target.value)}>
+          <select className="field" value={s.font} onChange={(e) => set('font', e.target.value)}>
             {fonts.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
             {s.customFontFile && <option value="custom">Eigen lettertype</option>}
           </select>
@@ -103,37 +102,37 @@ function Form({ view }: { view: SettingsView }) {
       </Section>
 
       <Section title="Kleur">
-        <Field label="Accentkleur"><input type="color" className="h-11 w-20 rounded border border-slate-300" value={s.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></Field>
+        <Field label="Accentkleur"><input type="color" className="h-11 w-20 rounded border border-sep" value={s.accentColor} onChange={(e) => set('accentColor', e.target.value)} /></Field>
       </Section>
 
       <Section title="Teksten">
-        {TEXTS.map(([k, label]) => <Field key={k} label={label}><input className={input} value={s[k]} onChange={(e) => set(k, e.target.value)} /></Field>)}
+        {TEXTS.map(([k, label]) => <Field key={k} label={label}><input className="field" value={s[k]} onChange={(e) => set(k, e.target.value)} /></Field>)}
       </Section>
 
       <Section title="Factuurnummer">
         <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
-          <input className={input} placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
+          <input className="field" placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
         </Field>
-        {coverageStart === null ? <p className="text-slate-600"><Bol>De app haalt de bestellingen nog op bij bol.</Bol></p> : offsetYear !== null && (
+        {coverageStart === null ? <p className="text-muted"><Bol>De app haalt de bestellingen nog op bij bol.</Bol></p> : offsetYear !== null && (
           <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
-            <input className={input} type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
+            <input className="field" type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
           </Field>
         )}
-        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-red-700"><Bol>{example.error}</Bol></span> : <strong>{example.formatted}</strong>}</p>
+        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-err"><Bol>{example.error}</Bol></span> : <strong>{example.formatted}</strong>}</p>
       </Section>
 
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}><Bol>{msg.text}</Bol></p>}
-      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-slate-200 bg-white p-3 sm:static sm:border-0 sm:p-0">
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-ok' : 'text-err'}><Bol>{msg.text}</Bol></p>}
+      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-sep bg-card p-3 sm:static sm:border-0 sm:p-0">
         <button type="button" className="btn-secondary" disabled={busy || tooManyLines} onClick={() => run(async () => setPdf(await samplePreview(body())))}>Voorbeeld bekijken</button>
         <button type="submit" className="btn-primary" disabled={busy}>Opslaan</button>
       </div>
-      {pdf && <Suspense fallback={<p className="text-slate-600">Laden…</p>}><PdfView data={pdf} /></Suspense>}
+      {pdf && <Suspense fallback={<p className="text-muted">Laden…</p>}><PdfView data={pdf} /></Suspense>}
     </form>
   );
 }
 
 export default function SettingsPage() {
   const { data, error, reload } = useLoad(() => getSettings(), []);
-  if (error) return <p role="alert" className="text-red-700">{error} <button className="underline" onClick={reload}>Opnieuw</button></p>;
-  return data ? <Form view={data} /> : <p className="text-slate-600">Laden…</p>;
+  if (error) return <p role="alert" className="text-err">{error} <button className="underline" onClick={reload}>Opnieuw</button></p>;
+  return data ? <Form view={data} /> : <p className="text-muted">Laden…</p>;
 }

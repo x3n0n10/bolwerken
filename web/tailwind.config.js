@@ -1,1 +1,4 @@
-export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { colors: { bol: 'rgb(0 0 159)' } } } };
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: { extend: { borderRadius: { card: '22px' }, colors: Object.fromEntries(['bg', 'fg', 'muted', 'card', 'sep', 'tint', 'on-tint', 'ok', 'warn', 'err', 'bol', 'hero-1', 'hero-2'].map((n) => [n, `rgb(var(--${n}) / <alpha-value>)`])) } },
+};

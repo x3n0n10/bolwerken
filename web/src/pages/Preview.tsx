@@ -43,13 +43,13 @@ export default function Preview() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Voorbeeld</h1>
-      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
+      {error && <p role="alert" className="text-err"><Bol>{error}</Bol></p>}
       <div className="flex gap-2">
         <button className="btn-secondary" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}`)}>Terug</button>
         <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Bevestigen</button>
       </div>
       {pdf && <PdfView data={pdf} />}
-      {!pdf && !error && <p role="status" className="text-slate-600">Voorbeeld maken…</p>}
+      {!pdf && !error && <p role="status" className="text-muted">Voorbeeld maken…</p>}
     </div>
   );
 }

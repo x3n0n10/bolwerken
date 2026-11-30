@@ -7,7 +7,7 @@ import { formatDate } from '../../../server/src/format.ts';
 import { normalizeOrderId } from '../../../server/src/bol/api.ts';
 import { Bol } from '../components/Bol.tsx';
 
-const STATUS: Record<string, string> = { OPEN: 'Open', UPLOAD_ERROR: 'Uploadfout' };
+const STATUS: Record<string, [string, string]> = { OPEN: ['Open', 'bg-tint/10 text-tint'], UPLOAD_ERROR: ['Uploadfout', 'bg-err/15 text-err'] };
 
 export default function Home() {
   const nav = useNavigate();
@@ -24,7 +24,7 @@ export default function Home() {
         <label htmlFor="order" className="block font-medium">Bestelnummer</label>
         <div className="flex gap-2">
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
-            className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 px-3" placeholder="bijv. A2K8290LP8" />
+            className="min-w-0 flex-1 field" placeholder="bijv. A2K8290LP8" />
           <button className="btn-primary" disabled={!id}>Open</button>
         </div>
       </form>
@@ -34,21 +34,24 @@ export default function Home() {
           <h2 className="text-lg font-semibold">Open factuurverzoeken</h2>
           <button className="btn-secondary" onClick={() => load(true)} disabled={loading}>Vernieuwen</button>
         </div>
-        {loading && <p aria-live="polite" className="text-slate-600"><Bol>bol is druk, even geduld…</Bol></p>}
-        {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
-        {!loading && !error && list?.length === 0 && <p className="text-slate-600">Geen open verzoeken.</p>}
+        {loading && <p aria-live="polite" className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>}
+        {error && <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
+        {!loading && !error && list?.length === 0 && <p className="text-muted">Geen open verzoeken.</p>}
         <ul className="space-y-2">
-          {list?.map((r) => (
+          {list?.map((r) => {
+            const [label, cls] = STATUS[r.status] ?? [r.status, 'bg-muted/15 text-muted'];
+            return (
             <li key={r.orderId}>
               <Link to={`/bestelling/${encodeURIComponent(r.orderId)}`} className="card flex min-h-[44px] items-center justify-between gap-3">
                 <span className="font-medium">{r.orderId}</span>
-                <span className="text-right text-sm text-slate-600">
+                <span className="text-right text-sm text-muted">
                   {r.invoiceNumber ? `Factuur ${r.invoiceNumber}` : r.requestedAt && formatDate(r.requestedAt, tz)}
-                  <br />{STATUS[r.status] ?? r.status}
+                  <br /><span className={`chip ${cls}`}>{label}</span>
                 </span>
               </Link>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </section>
     </div>

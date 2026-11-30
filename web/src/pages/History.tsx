@@ -25,14 +25,14 @@ export default function History() {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Historie</h1>
       <input type="search" aria-label="Zoeken" placeholder="Zoek op nummer, datum, bestelling, klant of bedrag" value={q} onChange={(e) => setQ(e.target.value)}
-        className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3" />
-      {loading && <p aria-live="polite" className="text-slate-600">Laden…</p>}
-      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="underline" onClick={reload}>Opnieuw</button></p>}
-      {data && !rows.length && <p className="text-slate-600">Nog geen facturen.</p>}
-      {data && rows.length > 0 && !shown.length && <p className="text-slate-600">Geen facturen gevonden.</p>}
+        className="field" />
+      {loading && <p aria-live="polite" className="text-muted">Laden…</p>}
+      {error && <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="underline" onClick={reload}>Opnieuw</button></p>}
+      {data && !rows.length && <p className="text-muted">Nog geen facturen.</p>}
+      {data && rows.length > 0 && !shown.length && <p className="text-muted">Geen facturen gevonden.</p>}
       {shown.length > 0 && (
         <div>
-          <div aria-hidden className={`hidden border-b border-slate-300 px-4 pb-2 text-sm text-slate-600 ${GRID}`}>
+          <div aria-hidden className={`hidden border-b border-sep px-4 pb-2 text-sm text-muted ${GRID}`}>
             <span>Factuur</span><span>Datum</span><span>Bestelling</span><span>Klant</span><span className="text-right">Totaal</span><span>Status</span>
           </div>
           <ul className="space-y-2 sm:space-y-0">
@@ -41,13 +41,13 @@ export default function History() {
               return (
                 <li key={r.id}>
                   <Link to={`/factuur/${encodeURIComponent(r.invoice_number)}`}
-                    className={`card flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:px-4 sm:py-2 sm:shadow-none sm:hover:bg-slate-50 ${GRID}`}>
+                    className={`card flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:px-4 sm:py-2 sm:shadow-none sm:hover:bg-tint/5 ${GRID}`}>
                     <span className="font-medium">{r.invoice_number}</span>
-                    <span className="text-sm text-slate-600 sm:text-base sm:text-inherit">{r.date}</span>
-                    <span className="text-sm text-slate-600 sm:text-base sm:text-inherit">{r.order_number}</span>
+                    <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.date}</span>
+                    <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.order_number}</span>
                     <span className="w-full truncate sm:w-auto">{r.customer_name}</span>
                     <span className="font-medium sm:text-right sm:font-normal">{r.total}</span>
-                    <span><span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-sm ${cls}`}>{label}</span></span>
+                    <span><span className={`chip ${cls}`}>{label}</span></span>
                   </Link>
                 </li>
               );

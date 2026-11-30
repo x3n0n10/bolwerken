@@ -24,8 +24,8 @@ export default function Invoice() {
     return () => clearInterval(t);
   }, [processing]);
 
-  if (!inv.data && inv.error) return <p role="alert" className="text-red-700"><Bol>{inv.error}</Bol></p>;
-  if (!inv.data) return <p className="text-slate-600">Laden…</p>;
+  if (!inv.data && inv.error) return <p role="alert" className="text-err"><Bol>{inv.error}</Bol></p>;
+  if (!inv.data) return <p className="text-muted">Laden…</p>;
 
   const uploads = inv.data.uploads;
   const allDone = uploads.length > 0 && uploads.every((u) => u.status === 'success');
@@ -44,14 +44,14 @@ export default function Invoice() {
         <button className="btn-secondary" onClick={() => window.open(invoicePdfUrl(number), '_blank')}>Afdrukken</button>
         {!allDone && <button className="btn-secondary" disabled={busy || readOnly || !inv.data.requested} onClick={() => run(upload)}><Bol>Uploaden naar bol</Bol></button>}
       </div>
-      {!allDone && !readOnly && !inv.data.requested && <p className="text-sm text-slate-600"><Bol>Uploaden kan alleen bij een open factuurverzoek van bol.</Bol></p>}
-      {readOnly && <p className="text-sm text-slate-600"><Bol>Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</Bol></p>}
-      {inv.error && <p className="text-sm text-slate-600">Kon status niet verversen.</p>}
-      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
+      {!allDone && !readOnly && !inv.data.requested && <p className="text-sm text-muted"><Bol>Uploaden kan alleen bij een open factuurverzoek van bol.</Bol></p>}
+      {readOnly && <p className="text-sm text-muted"><Bol>Alleen-lezen modus: uploaden naar bol is uitgeschakeld.</Bol></p>}
+      {inv.error && <p className="text-sm text-muted">Kon status niet verversen.</p>}
+      {error && <p role="alert" className="text-err"><Bol>{error}</Bol></p>}
       {inv.data.uploadStatus !== 'none' && (
-        <p className="text-sm"><Bol>Upload naar bol:</Bol> <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 ${statusCls}`}>{statusLabel}</span></p>
+        <p className="text-sm"><Bol>Upload naar bol:</Bol> <span className={`chip ${statusCls}`}>{statusLabel}</span></p>
       )}
-      {pdf.error && <p role="alert" className="text-red-700"><Bol>{pdf.error}</Bol></p>}
+      {pdf.error && <p role="alert" className="text-err"><Bol>{pdf.error}</Bol></p>}
       {pdf.data && <PdfView data={pdf.data} />}
     </div>
   );

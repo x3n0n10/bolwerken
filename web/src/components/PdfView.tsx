@@ -23,7 +23,7 @@ export default function PdfView({ data }: { data: Blob }) {
         const canvas = document.createElement('canvas');
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.className = 'mb-3 w-full rounded border border-slate-200 bg-white shadow-sm';
+        canvas.className = 'mb-3 w-full rounded paper';
         await page.render({ canvas, viewport }).promise;
         if (dead) return;
         if (n === 1) { old.forEach((c) => c.remove()); setState('ready'); }
@@ -34,8 +34,8 @@ export default function PdfView({ data }: { data: Blob }) {
   }, [data]);
   return (
     <div>
-      {state === 'loading' && <p role="status" className="py-8 text-center text-slate-600">Factuur laden…</p>}
-      {state === 'error' && <p role="alert" className="text-red-700">De factuur kon niet worden getoond.</p>}
+      {state === 'loading' && <p role="status" className="py-8 text-center text-muted">Factuur laden…</p>}
+      {state === 'error' && <p role="alert" className="text-err">De factuur kon niet worden getoond.</p>}
       <div ref={box} />
     </div>
   );
