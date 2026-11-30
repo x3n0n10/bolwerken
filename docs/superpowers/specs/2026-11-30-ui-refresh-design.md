@@ -157,10 +157,10 @@ controls the mockup page (the app has no theme toggle).
   same control as a small link above the page title. Voorbeeld's own "Terug"
   button does the same thing, so it goes. "Bestelling opnieuw laden" on the
   expired screen stays.
-- Per-route facts (tab, parent, back label, title, whether it has the blue
-  hero) live in one place: each route object's `handle`. The tab bar, top bar,
-  back control, `theme-color` and transition direction all read it through
-  `useMatches()`. No component keeps its own list of routes.
+- Per-route facts (tab, depth level, parent, back label, whether it has the
+  blue hero) live in one route table (`web/src/nav.ts`). The router, tab bar,
+  top bar, back control, `theme-color` and transition direction all read it.
+  No component keeps its own list of routes.
 - Transition direction is derived from that metadata (see Transitions).
 
 ### Pages
@@ -188,11 +188,11 @@ controls the mockup page (the app has no theme toggle).
 
 ### Transitions
 
-- Push: going to a route whose parent chain contains the current route (Start
+- Push: going to a deeper route (higher level in the route table; Start
   to Bestelling, Bestelling to Voorbeeld or to Factuur through the
   existing-invoice link, Voorbeeld to Factuur, a history row to Factuur). The
   new page slides in from the right, and the old one moves 30 % left and dims.
-- Back: going to an ancestor route (the back control, "Bestelling opnieuw
+- Back: going to a shallower route in the same tab (the back control, "Bestelling opnieuw
   laden"), plus browser back and swipe back. It reverses the push.
 - Anything else, such as tab or segment switches, crossfades.
 - Wide screens: all navigations use a 250 ms fade with a 12 px lift.

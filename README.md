@@ -20,6 +20,8 @@ mkdir data invoices && sudo chown 1000:1000 data invoices
 docker compose up -d
 ```
 
+On iPhone or iPad, open the app in Safari and choose Share, then Add to Home Screen. The home-screen app keeps its own cookies, so you sign in to your reverse proxy once more inside it.
+
 ## Configuration
 
 | Variable | Default | Meaning |
