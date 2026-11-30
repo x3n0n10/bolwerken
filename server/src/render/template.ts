@@ -56,7 +56,7 @@ const totals = (i: InvoiceInput, items: OrderItem[]) => {
 
 const para = (cls: string, text: string) => text ? `<p class="${cls}">${esc(text).replace(/\n/g, '<br>')}</p>` : '';
 
-const texts = (s: Settings) => `<section class="texts">${para('payment', s.paymentLine)}${para('', s.thankYouText)}${para('', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
+const texts = (s: Settings) => `<section class="texts">${para('payment', s.paymentLine)}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
 
 const CSS = (accent: string) => `
 @page{size:A4}
@@ -80,7 +80,8 @@ table{width:100%;border-collapse:collapse}
 .thumb{width:12mm}.thumb img{display:block;max-width:10mm;max-height:10mm}
 .totals{width:75mm;margin:4mm 0 0 auto;break-inside:avoid}.totals td{padding:1mm 2mm}
 .grand td{font-weight:700;border-top:2px solid ${accent};color:${accent};font-size:11pt}
-.texts{margin-top:10mm;break-inside:avoid}.texts p{margin:0 0 3mm}.texts .payment{font-weight:700}.texts .sign{margin-top:8mm}.texts .foot{margin-top:10mm;font-size:8.5pt;color:#777}
+/* the block may split over pages; paragraphs stay whole and the closing line stays with the signature */
+.texts{margin-top:10mm}.texts p{margin:0 0 3mm;break-inside:avoid}.texts .closing{break-after:avoid}.texts .payment{font-weight:700}.texts .sign{margin-top:8mm}.texts .foot{margin-top:10mm;font-size:8.5pt;color:#777}
 .watermark{position:fixed;top:45%;left:0;width:100%;text-align:center;font-size:110pt;font-weight:700;color:#000;opacity:.07;transform:rotate(-35deg);pointer-events:none}`;
 
 export function renderInvoiceHtml(i: InvoiceInput): string {

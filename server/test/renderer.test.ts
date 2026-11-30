@@ -8,7 +8,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { Renderer } from '../src/render/browser.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../src/render/fonts.ts';
 import { loadConfig } from '../src/config.ts';
-import type { Settings } from '../src/db.ts';
+import { DEFAULTS, type Settings } from '../src/db.ts';
+import { renderInvoiceHtml } from '../src/render/template.ts';
+import type { Snapshot } from '../src/bol/types.ts';
 
 let r: Renderer;
 before(async () => { r = await Renderer.launch(loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', ...process.env })); });
@@ -87,6 +89,24 @@ test('fontFaceCss: bundled, custom, fallback', () => {
   assert.equal(fontFaceCss(s('custom', 'missing.ttf'), dir), font('inter'));
   assert.equal(fontFaceCss(s('custom', 'my.exe'), dir), font('inter'));
   assert.equal(fontFaceCss(s('nope', null), dir), font('inter'));
+});
+
+test('closing block splits instead of moving to page 2 whole', async () => {
+  const settings: Settings = { ...DEFAULTS, companyName: 'Voorbeeld BV', signatureName: 'J. Voorbeeld', footerText: 'Voettekst' };
+  const invoice = (n: number) => renderInvoiceHtml({
+    snapshot: { id: 's', createdAt: 0, orderId: 'A1', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], thumbnails: {},
+      customer: { name: 'Jan', street: 'Laan 2', postalCode: '1234 AB', city: 'Stad', countryCode: 'NL' },
+      items: Array.from({ length: n }, (_, k) => ({ orderItemId: String(k), ean: '1111111111111', title: `Artikel ${k}`,
+        unitPrice: 1000, totalPrice: 1000, quantity: 1, quantityShipped: 1, quantityCancelled: 0, shipDate: '2026-11-03' })) } as Snapshot,
+    settings, fontCss: font('inter'), logoDataUri: null, invoiceNumber: '2026-0001', invoiceDate: new Date('2026-11-05T12:00:00Z'),
+    tz: 'Europe/Amsterdam', preview: false,
+  });
+  // first item count where the invoice no longer fits one page: the closing block no longer fits whole under the totals
+  let ps: string[] = [];
+  for (let n = 1; n <= 20 && ps.length < 2; n++) ps = await pages(await r.renderPdf(invoice(n)));
+  assert.equal(ps.length, 2);
+  assert.match(ps[0], /Betaald via bol\.com/);
+  assert.match(ps[1], /Voettekst/);
 });
 
 test('renderer relaunches after the browser crashes', async () => {
