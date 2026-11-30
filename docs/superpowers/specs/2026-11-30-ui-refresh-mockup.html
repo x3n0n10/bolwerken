@@ -1,0 +1,328 @@
+<title>Bolwerken Looks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: three live phone mockups side by side (wrap to one column), then an icon row. Mockups use the system font on purpose: the app should feel native. */
+:root {
+  --page: #eef0f6; --ink: #14162a; --muted: #5d6280; --line: #d6d9e6; --chip: #ffffff;
+  --bol: #0000c8; --bol-deep: #00009f;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #0b0c14; --ink: #eceefa; --muted: #9aa0bf; --line: #262a3d; --chip: #171a28; color-scheme: dark } }
+:root[data-theme="dark"] { --page: #0b0c14; --ink: #eceefa; --muted: #9aa0bf; --line: #262a3d; --chip: #171a28; color-scheme: dark }
+body { background: var(--page); color: var(--ink); font-family: var(--font); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 20px; letter-spacing: -.01em; margin: 0 0 4px; }
+.lede { color: var(--muted); max-width: 62ch; margin: 0; line-height: 1.5; font-size: 15px; }
+.head { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; }
+.seg { display: inline-flex; background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.seg button:focus-visible, .phone button:focus-visible, .row:focus-visible { outline: 2px solid var(--bol); outline-offset: 2px; }
+.dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 24px; justify-items: center; }
+.dir { display: grid; gap: 14px; justify-items: center; width: 100%; max-width: 320px; }
+.dir .cap { width: 100%; }
+.dir .cap b { font-size: 16px; }
+.dir .cap p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.tag { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--ink); color: var(--page); font-size: 13px; font-weight: 700; margin-right: 8px; vertical-align: 2px; }
+
+/* ---------- phone ---------- */
+.phone { width: 300px; max-width: 100%; height: 620px; border-radius: 48px; padding: 10px; background: #1b1c22; box-shadow: 0 30px 60px -30px rgba(10,12,40,.45), inset 0 0 0 2px #3a3c46; }
+.screen { position: relative; height: 100%; border-radius: 39px; overflow: hidden; background: var(--bg); color: var(--fg); font-size: 15px; isolation: isolate; }
+.island { position: absolute; top: 10px; left: 50%; translate: -50% 0; width: 92px; height: 26px; border-radius: 20px; background: #000; z-index: 30; }
+.status { position: absolute; inset: 0 0 auto; height: 46px; display: flex; justify-content: space-between; align-items: center; padding: 4px 26px 0; font-size: 14px; font-weight: 600; z-index: 25; color: var(--status, var(--fg)); pointer-events: none; }
+.view { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 52px 16px 110px; transition: transform .5s cubic-bezier(.32,.72,0,1), filter .5s; background: var(--bg); }
+.view::-webkit-scrollbar { display: none; }
+.order { transform: translateX(100%); box-shadow: -10px 0 30px rgba(0,0,0,.12); z-index: 2; }
+.screen.pushed .home { transform: translateX(-28%); filter: brightness(.85); }
+.screen.pushed .order { transform: none; }
+@media (prefers-reduced-motion: reduce) { .view { transition: opacity .2s; } .order { transform: none; opacity: 0; pointer-events: none; } .screen.pushed .order { opacity: 1; pointer-events: auto; } .screen.pushed .home { transform: none; } }
+
+.large { font-size: 32px; font-weight: 700; letter-spacing: -.025em; margin: 10px 4px 14px; }
+.sub-h { display: flex; justify-content: space-between; align-items: center; margin: 22px 4px 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted2); }
+.sub-h button { all: unset; cursor: pointer; color: var(--tint); display: grid; place-items: center; width: 28px; height: 28px; }
+.field { display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--fieldbg); box-shadow: var(--fieldshadow, none); backdrop-filter: var(--glass-f, none); -webkit-backdrop-filter: var(--glass-f, none); border: 1px solid var(--fieldline, transparent); }
+.field svg { flex: none; color: var(--muted2); }
+.field span { flex: 1; color: var(--muted2); font-size: 15px; white-space: nowrap; overflow: hidden; }
+.pill { all: unset; cursor: pointer; background: var(--tint); color: var(--onTint); font-weight: 600; font-size: 15px; padding: 9px 16px; border-radius: 999px; }
+.group { background: var(--card); border-radius: 22px; overflow: hidden; border: 1px solid var(--cardline, transparent); backdrop-filter: var(--glass-f, none); -webkit-backdrop-filter: var(--glass-f, none); box-shadow: var(--cardshadow, none); }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; position: relative; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; border-top: .5px solid var(--sep); }
+.row:active { background: var(--press); }
+.row .id { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.row .meta { font-size: 13px; color: var(--muted2); margin-top: 2px; }
+.row .grow { flex: 1; min-width: 0; }
+.chev { color: var(--muted2); opacity: .6; }
+.chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--okbg); color: var(--ok); }
+.chip.err { background: var(--errbg); color: var(--err); }
+
+/* order view */
+.navbar { position: absolute; inset: 0 0 auto; z-index: 20; padding: 46px 10px 8px; display: flex; align-items: center; gap: 4px; background: var(--barbg); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border-bottom: .5px solid var(--barline); transform: translateX(100%); transition: transform .5s cubic-bezier(.32,.72,0,1); }
+.screen.pushed .navbar { transform: none; }
+@media (prefers-reduced-motion: reduce) { .navbar { transform: none; opacity: 0; pointer-events: none; transition: opacity .2s; } .screen.pushed .navbar { opacity: 1; pointer-events: auto; } }
+.back { all: unset; cursor: pointer; display: flex; align-items: center; gap: 2px; color: var(--tint); font-size: 16px; padding: 6px; border-radius: 999px; }
+.navbar .t { position: absolute; left: 50%; translate: -50% 0; font-weight: 600; font-size: 15px; bottom: 14px; }
+.order { padding-top: 96px; }
+.order h3 { font-size: 26px; letter-spacing: -.02em; margin: 6px 4px 14px; font-variant-numeric: tabular-nums; }
+.addr { padding: 14px; line-height: 1.45; }
+.addr .k { color: var(--muted2); font-size: 13px; }
+.item { display: flex; gap: 12px; padding: 12px 14px; align-items: center; position: relative; }
+.item + .item::before { content: ""; position: absolute; top: 0; left: 76px; right: 0; border-top: .5px solid var(--sep); }
+.thumb { width: 50px; height: 50px; border-radius: 12px; flex: none; background: var(--thumb); display: grid; place-items: center; color: var(--muted2); }
+.item .grow { flex: 1; min-width: 0; font-size: 14px; }
+.item .meta { font-size: 12.5px; color: var(--muted2); margin-top: 2px; }
+.total { display: flex; justify-content: space-between; font-weight: 700; margin: 16px 4px; font-variant-numeric: tabular-nums; }
+.cta { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; text-align: center; padding: 15px; border-radius: 999px; background: var(--tint); color: var(--onTint); font-weight: 600; font-size: 16px; }
+.stack { display: grid; gap: 12px; }
+
+/* glass tab bar (all directions) */
+.tabbar { position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 22; display: flex; justify-content: space-around; padding: 6px; border-radius: 999px; background: var(--tabbg); backdrop-filter: blur(16px) saturate(190%); -webkit-backdrop-filter: blur(16px) saturate(190%); border: 1px solid var(--tabline); box-shadow: 0 8px 30px rgba(0,0,0,.14), inset 0 1px 0 var(--tabhi); }
+.tabbar button { all: unset; cursor: pointer; flex: 1; display: grid; justify-items: center; gap: 1px; font-size: 10.5px; font-weight: 600; padding: 6px 0; border-radius: 999px; color: var(--fg); opacity: .75; }
+.tabbar button.on { color: var(--tint); background: var(--tabon); opacity: 1; }
+.home-ind { position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 110px; height: 4px; border-radius: 4px; background: var(--fg); opacity: .8; z-index: 40; }
+
+/* ---------- A: Systeem (Apple's own apps) ---------- */
+.dir-a { --bg: #f2f2f7; --fg: #000; --muted2: #6c6c72; --card: #fff; --sep: #c6c6c8; --press: #e5e5ea; --tint: #1a2bd6; --onTint: #fff; --fieldbg: #e3e3e8; --thumb: #ededf2; --okbg: #e6eaff; --ok: #1a2bd6; --errbg: #ffe5e3; --err: #d70015;
+  --barbg: rgba(242,242,247,.72); --barline: rgba(0,0,0,.15); --tabbg: rgba(255,255,255,.6); --tabline: rgba(255,255,255,.7); --tabhi: rgba(255,255,255,.9); --tabon: rgba(26,43,214,.1); }
+/* ---------- B: Glas (Liquid Glass everywhere) ---------- */
+.dir-b { --bg: #e9ecfb; --fg: #0d0f22; --muted2: #565b7a; --card: rgba(255,255,255,.55); --cardline: rgba(255,255,255,.75); --cardshadow: 0 6px 24px rgba(30,40,120,.10), inset 0 1px 0 rgba(255,255,255,.9); --glass-f: blur(18px) saturate(180%);
+  --sep: rgba(20,30,90,.12); --press: rgba(255,255,255,.5); --tint: #1424e0; --onTint: #fff; --fieldbg: rgba(255,255,255,.55); --fieldline: rgba(255,255,255,.8); --fieldshadow: 0 4px 16px rgba(30,40,120,.08); --thumb: rgba(255,255,255,.7);
+  --okbg: rgba(20,36,224,.1); --ok: #1424e0; --errbg: rgba(215,0,21,.1); --err: #c40014; --barbg: rgba(240,242,255,.5); --barline: rgba(255,255,255,.6); --tabbg: rgba(255,255,255,.42); --tabline: rgba(255,255,255,.8); --tabhi: rgba(255,255,255,1); --tabon: rgba(255,255,255,.75); }
+.dir-b .view { background: transparent; }
+.dir-b .screen::before { content: ""; position: absolute; inset: -20%; z-index: -1; background:
+  radial-gradient(40% 30% at 15% 12%, var(--blob1), transparent 70%),
+  radial-gradient(45% 35% at 90% 40%, var(--blob2), transparent 70%),
+  radial-gradient(50% 40% at 30% 85%, var(--blob3), transparent 70%), var(--bg); }
+.dir-b { --blob1: #7d8cff; --blob2: #79e0ff; --blob3: #c9a6ff; }
+.dir-b .order { box-shadow: none; background: transparent; }
+.dir-b .screen.pushed .home { filter: blur(6px); opacity: .3; }
+/* ---------- C: Merk (brand-blue header, sheet on top) ---------- */
+.dir-c { --bg: #f4f5fa; --fg: #0b0d1c; --muted2: #61657e; --card: #fff; --cardshadow: 0 1px 2px rgba(10,15,60,.06), 0 8px 24px -12px rgba(10,15,60,.18); --sep: #e1e3ec; --press: #eef0f7; --tint: #0000c8; --onTint: #fff; --fieldbg: rgba(255,255,255,.16); --fieldline: rgba(255,255,255,.28); --glass-f: blur(12px);
+  --thumb: #eef0f7; --okbg: #e8ebff; --ok: #0000c8; --errbg: #ffe7e5; --err: #c80014; --barbg: rgba(244,245,250,.75); --barline: rgba(0,0,0,.1); --tabbg: rgba(255,255,255,.62); --tabline: rgba(255,255,255,.8); --tabhi: rgba(255,255,255,1); --tabon: rgba(0,0,200,.09);
+  --hero1: #0000c8; --hero2: #00007a; }
+.dir-c .home { padding: 0 0 110px; }
+.dir-c .hero { padding: 54px 18px 46px; color: #fff; background: radial-gradient(120% 90% at 85% 0%, #3b5bff 0%, transparent 55%), linear-gradient(160deg, var(--hero1), var(--hero2)); }
+.dir-c .hero .large { margin: 6px 2px 4px; }
+.dir-c .hero .hint { opacity: .75; font-size: 14px; margin: 0 2px 16px; }
+.dir-c .hero .field span, .dir-c .hero .field svg { color: rgba(255,255,255,.75); }
+.dir-c .hero .pill { background: #fff; color: var(--hero1); }
+.dir-c .sheet { margin-top: -24px; position: relative; background: var(--bg); border-radius: 28px 28px 0 0; padding: 4px 16px 0; }
+.dir-c .home .status { color: #fff; }
+.dir-c { --status: #fff; }
+.dir-c .screen.pushed { --status: var(--fg); }
+
+/* dark values for the three mockups */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  .dir-a { --bg: #000; --fg: #fff; --muted2: #98989f; --card: #1c1c1e; --sep: #38383a; --press: #2c2c2e; --tint: #7d8cff; --onTint: #0a0b2a; --fieldbg: #1c1c1e; --thumb: #2c2c2e; --okbg: rgba(125,140,255,.18); --ok: #a9b3ff; --errbg: rgba(255,69,58,.18); --err: #ff6961; --barbg: rgba(0,0,0,.65); --barline: rgba(255,255,255,.12); --tabbg: rgba(40,40,46,.55); --tabline: rgba(255,255,255,.14); --tabhi: rgba(255,255,255,.18); --tabon: rgba(125,140,255,.2); }
+  .dir-b { --bg: #070a1f; --fg: #f1f2ff; --muted2: #a3a8cc; --card: rgba(40,44,80,.42); --cardline: rgba(255,255,255,.12); --cardshadow: 0 6px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); --sep: rgba(255,255,255,.1); --press: rgba(255,255,255,.06); --tint: #8e9bff; --onTint: #070a1f; --fieldbg: rgba(40,44,80,.45); --fieldline: rgba(255,255,255,.14); --thumb: rgba(255,255,255,.08); --okbg: rgba(142,155,255,.2); --ok: #b6beff; --errbg: rgba(255,90,90,.18); --err: #ff8a85; --barbg: rgba(10,12,35,.45); --barline: rgba(255,255,255,.1); --tabbg: rgba(40,44,80,.4); --tabline: rgba(255,255,255,.16); --tabhi: rgba(255,255,255,.2); --tabon: rgba(255,255,255,.12); --blob1: #2a2fd0; --blob2: #0d6b8f; --blob3: #5b2a9e; }
+  .dir-c { --bg: #0b0c14; --fg: #eef0fb; --muted2: #9a9eb8; --card: #171927; --cardshadow: none; --sep: #2a2d40; --press: #20233a; --tint: #8796ff; --onTint: #0b0c14; --thumb: #22253a; --okbg: rgba(135,150,255,.18); --ok: #b0baff; --errbg: rgba(255,90,90,.16); --err: #ff8a85; --barbg: rgba(11,12,20,.7); --barline: rgba(255,255,255,.1); --tabbg: rgba(32,35,58,.55); --tabline: rgba(255,255,255,.14); --tabhi: rgba(255,255,255,.18); --tabon: rgba(135,150,255,.18); --hero1: #12129a; --hero2: #05052e; }
+} }
+:root[data-theme="dark"] {
+  .dir-a { --bg: #000; --fg: #fff; --muted2: #98989f; --card: #1c1c1e; --sep: #38383a; --press: #2c2c2e; --tint: #7d8cff; --onTint: #0a0b2a; --fieldbg: #1c1c1e; --thumb: #2c2c2e; --okbg: rgba(125,140,255,.18); --ok: #a9b3ff; --errbg: rgba(255,69,58,.18); --err: #ff6961; --barbg: rgba(0,0,0,.65); --barline: rgba(255,255,255,.12); --tabbg: rgba(40,40,46,.55); --tabline: rgba(255,255,255,.14); --tabhi: rgba(255,255,255,.18); --tabon: rgba(125,140,255,.2); }
+  .dir-b { --bg: #070a1f; --fg: #f1f2ff; --muted2: #a3a8cc; --card: rgba(40,44,80,.42); --cardline: rgba(255,255,255,.12); --cardshadow: 0 6px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); --sep: rgba(255,255,255,.1); --press: rgba(255,255,255,.06); --tint: #8e9bff; --onTint: #070a1f; --fieldbg: rgba(40,44,80,.45); --fieldline: rgba(255,255,255,.14); --thumb: rgba(255,255,255,.08); --okbg: rgba(142,155,255,.2); --ok: #b6beff; --errbg: rgba(255,90,90,.18); --err: #ff8a85; --barbg: rgba(10,12,35,.45); --barline: rgba(255,255,255,.1); --tabbg: rgba(40,44,80,.4); --tabline: rgba(255,255,255,.16); --tabhi: rgba(255,255,255,.2); --tabon: rgba(255,255,255,.12); --blob1: #2a2fd0; --blob2: #0d6b8f; --blob3: #5b2a9e; }
+  .dir-c { --bg: #0b0c14; --fg: #eef0fb; --muted2: #9a9eb8; --card: #171927; --cardshadow: none; --sep: #2a2d40; --press: #20233a; --tint: #8796ff; --onTint: #0b0c14; --thumb: #22253a; --okbg: rgba(135,150,255,.18); --ok: #b0baff; --errbg: rgba(255,90,90,.16); --err: #ff8a85; --barbg: rgba(11,12,20,.7); --barline: rgba(255,255,255,.1); --tabbg: rgba(32,35,58,.55); --tabline: rgba(255,255,255,.14); --tabhi: rgba(255,255,255,.18); --tabon: rgba(135,150,255,.18); --hero1: #12129a; --hero2: #05052e; }
+}
+
+/* ---------- desktop ---------- */
+.desk-scroll { overflow-x: auto; border-radius: 14px; }
+.desk { min-width: 860px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 60px -30px rgba(10,12,40,.4); color: var(--fg); font-size: 15px; }
+.chrome { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 14px; background: var(--chip); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.lights { display: flex; gap: 7px; } .lights i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.tab { display: flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 500; }
+.url { flex: 1; max-width: 360px; margin: 0 auto; text-align: center; background: var(--page); border-radius: 8px; padding: 5px 10px; }
+.fav { display: inline-block; width: 16px; height: 16px; } .fav.big { width: 28px; height: 28px; } .fav svg { width: 100%; height: 100%; display: block; }
+.dscreen { position: relative; height: 580px; overflow: hidden; background: var(--bg); isolation: isolate; }
+.dbar { position: absolute; inset: 0 0 auto; z-index: 10; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; color: #fff; background: rgba(255,255,255,.07); border-bottom: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); transition: background .35s, color .35s, border-color .35s; }
+.dscreen.pushed .dbar { color: var(--fg); background: var(--barbg); border-color: var(--barline); }
+.dlogo { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.dnav { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); }
+.dscreen.pushed .dnav { background: var(--tabbg); border-color: var(--sep); }
+.dnav button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; opacity: .85; }
+.dnav button.on { background: rgba(255,255,255,.95); color: var(--hero1); opacity: 1; }
+.dscreen.pushed .dnav button.on { background: var(--tint); color: var(--onTint); }
+.dlogo:focus-visible, .dnav button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.dview { position: absolute; inset: 0; overflow-y: auto; transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.dorder { opacity: 0; transform: translateY(14px) scale(.99); pointer-events: none; padding: 86px 32px 40px; }
+.dscreen.pushed .dhome { opacity: 0; transform: scale(.985); pointer-events: none; }
+.dscreen.pushed .dorder { opacity: 1; transform: none; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .dview { transition: opacity .2s; transform: none !important; } }
+.dhome .hero { padding: 100px 32px 64px; }
+.dhome .hero > *, .dhome .sheet > * { max-width: 720px; margin-left: auto; margin-right: auto; }
+.dhome .hero .large { font-size: 40px; }
+.dhome .sheet { padding: 8px 32px 40px; margin-top: -30px; border-radius: 30px 30px 0 0; }
+.dcols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px; max-width: 900px; margin: 0 auto; align-items: start; }
+.dcols h3 { grid-column: 1 / -1; margin: 6px 4px 0; font-size: 30px; letter-spacing: -.02em; }
+.summary { padding: 18px; display: grid; gap: 14px; position: sticky; top: 0; }
+.summary .total { margin: 0; font-size: 18px; }
+.summary .k { color: var(--muted2); font-size: 13px; display: flex; justify-content: space-between; }
+
+/* ---------- icons ---------- */
+.icons { display: flex; flex-wrap: wrap; gap: 28px; }
+.icon { display: grid; gap: 10px; justify-items: center; text-align: center; width: 150px; }
+.icon svg { width: 112px; height: 112px; filter: drop-shadow(0 10px 18px rgba(10,15,80,.25)); }
+.icon b { font-size: 14px; }
+.icon span { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.note { font-size: 13.5px; color: var(--muted); max-width: 70ch; line-height: 1.5; margin: 0; }
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Bolwerken: three looks</h1>
+      <p class="lede">Each phone is live: tap an order to see the page transition, then tap ‹ to go back. The mockups follow your device's light or dark setting. Use the switch to compare.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Weergave">
+      <button id="th-sys" aria-pressed="true" data-t="">Systeem</button>
+      <button id="th-light" aria-pressed="false" data-t="light">Licht</button>
+      <button id="th-dark" aria-pressed="false" data-t="dark">Donker</button>
+    </div>
+  </div>
+
+  <section class="dirs" id="dirs"></section>
+
+  <section>
+    <h2>C on a desktop browser (and iPad)</h2>
+    <p class="lede" style="margin-bottom:18px">The same look on a wide screen. The tab bar becomes a glass bar at the top. It is see-through over the blue header and turns light on other pages. Click an order to see the desktop transition.</p>
+    <div class="desk-scroll"><div class="desk dir-c">
+      <div class="chrome">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span class="tab"><span class="fav"></span>Bolwerken</span>
+        <span class="url">bolwerken.example.com</span>
+      </div>
+      <div class="dscreen" id="dscreen">
+        <header class="dbar">
+          <button class="dlogo" id="dlogo" aria-label="Bolwerken, naar Start"><span class="fav big"></span></button>
+          <nav class="dnav"><button class="on">Start</button><button>Historie</button><button>Instellingen</button></nav>
+        </header>
+        <div class="dview dhome" id="dhome"></div>
+        <div class="dview dorder" id="dorder"></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section>
+    <h2>App icon</h2>
+    <p class="lede" style="margin-bottom:22px">For the home screen on iPhone and iPad and the browser tab on the Mac. All use bol-style blue but none copies bol's own logo.</p>
+    <div class="icons">
+      <div class="icon">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3bff"/><stop offset="1" stop-color="#00008f"/></linearGradient></defs>
+          <rect width="120" height="120" rx="27" fill="url(#g1)"/>
+          <path d="M38 26h30l16 16v52H38z" fill="#fff"/><path d="M68 26v16h16z" fill="#c9d0ff"/>
+          <rect x="46" y="54" width="28" height="4" rx="2" fill="#c3c9f5"/><rect x="46" y="63" width="22" height="4" rx="2" fill="#c3c9f5"/>
+          <rect x="46" y="77" width="30" height="6" rx="3" fill="#1a2bd6"/></svg>
+        <b>1 · Factuurblad</b><span>A sheet with a folded corner. Says “invoice” at a glance.</span>
+      </div>
+      <div class="icon">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a49ff"/><stop offset="1" stop-color="#0a0aa8"/></linearGradient></defs>
+          <rect width="120" height="120" rx="27" fill="url(#g2)"/>
+          <path d="M42 28v64h22a20 20 0 0 0 0-40H54V28z" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>
+          <circle cx="86" cy="86" r="13" fill="#3ddc84"/><path d="M80 86l4 4 8-8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <b>2 · b + vinkje</b><span>A heavy lowercase b with a green “done” check.</span>
+      </div>
+      <div class="icon">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a7bff"/><stop offset=".55" stop-color="#1f2fe0"/><stop offset="1" stop-color="#0b0b7a"/></linearGradient>
+          <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient></defs>
+          <rect width="120" height="120" rx="27" fill="url(#g3)"/>
+          <rect x="30" y="24" width="50" height="64" rx="10" fill="#fff" fill-opacity=".22" stroke="#fff" stroke-opacity=".5"/>
+          <rect x="42" y="34" width="50" height="64" rx="10" fill="url(#gl)" stroke="#fff" stroke-opacity=".9"/>
+          <rect x="51" y="50" width="28" height="4" rx="2" fill="#1f2fe0" fill-opacity=".55"/><rect x="51" y="59" width="20" height="4" rx="2" fill="#1f2fe0" fill-opacity=".55"/><rect x="51" y="78" width="32" height="6" rx="3" fill="#1f2fe0"/></svg>
+        <b>3 · Glazen vellen</b><span>Two frosted sheets stacked. Matches the glass look.</span>
+      </div>
+    </div>
+    <p class="note" style="margin-top:20px">iOS 26 also shows icons in dark and tinted styles. Whichever you pick, I'd make it in a dark variant too.</p>
+  </section>
+</div>
+
+<template id="phone">
+  <div class="phone"><div class="screen">
+    <div class="island"></div>
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="view home"></div>
+    <div class="navbar"><button class="back" aria-label="Terug"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg> Start</button><span class="t"></span></div>
+    <div class="view order"></div>
+    <nav class="tabbar">
+      <button class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Start</button>
+      <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Historie</button>
+      <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Instellingen</button>
+    </nav>
+    <div class="home-ind"></div>
+  </div></div>
+</template>
+
+<script>
+const ORDERS = [
+  ['A2K8290LP8', '28 nov', 'Open'], ['B7QX41NM2C', '27 nov', 'Open'], ['C3HD92KT7V', '27 nov', 'Uploadfout'],
+  ['D8LM20PQ4R', '26 nov', 'Open'], ['E5TR73WX1B', '25 nov', 'Open'], ['F1NB66ZC9K', '24 nov', 'Open'], ['G4VS18JY3D', '22 nov', 'Open'],
+];
+const DIRS = [
+  ['dir-a', 'A', 'Systeem', 'Looks like Apple\'s own apps (Settings, Mail): grey grouped lists, glass only on the bars. Calm and very native.'],
+  ['dir-b', 'B', 'Glas', 'Glass everywhere: soft blue light behind the screen, frosted cards on top. The most “2026”, a bit more decorative.'],
+  ['dir-c', 'C', 'Merk', 'A deep bol-blue header with the order field in it; the list slides up as a sheet. Most identity, still with glass bars.'],
+];
+const search = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const refresh = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
+const chev = '<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const box = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>';
+
+const rows = ORDERS.map(([id, d, s], i) => `<div class="row" tabindex="0" role="button" data-id="${id}"><div class="grow"><div class="id">${id}</div><div class="meta">Aangevraagd ${d}</div></div><span class="chip${s === 'Open' ? '' : ' err'}">${s}</span>${chev}</div>`).join('');
+const field = `<div class="field">${search}<span>Bestelnummer</span><button class="pill">Open</button></div>`;
+const list = `<div class="sub-h">Open factuurverzoeken <button aria-label="Vernieuwen">${refresh}</button></div><div class="group">${rows}</div>`;
+const homeStd = `<div class="large">Bolwerken</div>${field}${list}`;
+const homeBrand = `<div class="hero"><div class="large">Bolwerken</div><p class="hint">7 bestellingen wachten op een factuur</p>${field}</div><div class="sheet">${list}</div>`;
+const order = (id) => `<h3>${id}</h3><div class="stack">
+  <div class="group addr"><div style="font-weight:600">Voorbeeld B.V.</div><div>J. de Vries</div><div>Kerkstraat 12</div><div>1234 AB Utrecht, NL</div>
+    <div class="k" style="margin-top:8px">Besteld 26 nov · Verzonden 27 nov</div></div>
+  <div class="group"><div class="item"><div class="thumb">${box}</div><div class="grow">Opbergbox bamboe, set van 3<div class="meta">2 × € 24,95</div></div></div>
+    <div class="item"><div class="thumb">${box}</div><div class="grow">Deksel voor opbergbox<div class="meta">1 × € 7,50 · bol-korting</div></div></div></div>
+  </div><div class="total"><span>Totaal verzonden</span><span>€ 57,40</span></div><button class="cta">Factuur maken</button>`;
+
+const tpl = document.getElementById('phone');
+const host = document.getElementById('dirs');
+for (const [cls, tag, name, text] of DIRS) {
+  const dir = document.createElement('div');
+  dir.className = 'dir';
+  const ph = tpl.content.firstElementChild.cloneNode(true);
+  ph.classList.add(cls);
+  const screen = ph.querySelector('.screen');
+  ph.querySelector('.home').innerHTML = cls === 'dir-c' ? homeBrand : homeStd;
+  const open = (id) => { ph.querySelector('.order').innerHTML = order(id); ph.querySelector('.order').scrollTop = 0; ph.querySelector('.navbar .t').textContent = 'Bestelling'; screen.classList.add('pushed'); };
+  ph.querySelectorAll('.row').forEach((r) => {
+    r.addEventListener('click', () => open(r.dataset.id));
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r.dataset.id); } });
+  });
+  ph.querySelector('.back').addEventListener('click', () => screen.classList.remove('pushed'));
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.innerHTML = `<b><span class="tag">${tag}</span>${name}</b><p>${text}</p>`;
+  dir.append(ph, cap);
+  host.append(dir);
+}
+
+// desktop mockup
+const icon2 = '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g2s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a49ff"/><stop offset="1" stop-color="#0a0aa8"/></linearGradient></defs><rect width="120" height="120" rx="27" fill="url(#g2s)"/><path d="M42 28v64h22a20 20 0 0 0 0-40H54V28z" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><circle cx="86" cy="86" r="13" fill="#3ddc84"/><path d="M80 86l4 4 8-8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+document.querySelectorAll('.fav').forEach((f) => { f.innerHTML = icon2; });
+const ds = document.getElementById('dscreen');
+document.getElementById('dhome').innerHTML = homeBrand;
+const dopen = (id) => {
+  document.getElementById('dorder').innerHTML = `<div class="dcols"><h3>Bestelling ${id}</h3><div class="stack">
+    <div class="group addr"><div style="font-weight:600">Voorbeeld B.V.</div><div>J. de Vries</div><div>Kerkstraat 12</div><div>1234 AB Utrecht, NL</div></div>
+    <div class="group"><div class="item"><div class="thumb">${box}</div><div class="grow">Opbergbox bamboe, set van 3<div class="meta">EAN 8712345678906 · 2 × € 24,95</div></div></div>
+    <div class="item"><div class="thumb">${box}</div><div class="grow">Deksel voor opbergbox<div class="meta">EAN 8712345678913 · 1 × € 7,50 · bol-korting</div></div></div></div></div>
+    <div class="group summary"><div class="k"><span>Besteld</span><span>26 nov</span></div><div class="k"><span>Verzonden</span><span>27 nov</span></div>
+    <div class="total"><span>Totaal</span><span>€ 57,40</span></div><button class="cta">Factuur maken</button></div></div>`;
+  ds.classList.add('pushed');
+};
+ds.querySelectorAll('.row').forEach((r) => {
+  r.addEventListener('click', () => dopen(r.dataset.id));
+  r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dopen(r.dataset.id); } });
+});
+const dback = () => ds.classList.remove('pushed');
+document.getElementById('dlogo').addEventListener('click', dback);
+ds.querySelector('.dnav button').addEventListener('click', dback);
+
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+  const t = b.dataset.t;
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+</script>
