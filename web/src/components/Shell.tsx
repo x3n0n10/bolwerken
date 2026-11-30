@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { metaFor, TABS, type Tab } from '../nav.ts';
 
@@ -20,10 +20,19 @@ export function BackLink({ className = '' }: { className?: string }) {
   );
 }
 
-// Shell observes this id to restyle the top bar once the hero scrolls away.
+const OverHero = createContext<(v: boolean) => void>(() => {});
+
+// Reports to Shell whether it is under the 64px top bar, so the bar restyles once it scrolls away.
 export function Hero({ children }: { children: ReactNode }) {
+  const set = useContext(OverHero);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => set(e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' });
+    io.observe(ref.current!);
+    return () => { io.disconnect(); set(true); };
+  }, [set]);
   return (
-    <div id="hero" className="hero">
+    <div ref={ref} className="hero">
       <div className="page pb-14 pt-[calc(env(safe-area-inset-top)+24px)] md:pt-24">{children}</div>
     </div>
   );
@@ -36,14 +45,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const level = meta?.level ?? 0;
   // Bar is see-through white only while the hero is under it.
   const [overHero, setOverHero] = useState(true);
-  useEffect(() => {
-    const el = hero ? document.getElementById('hero') : null;
-    setOverHero(true);
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setOverHero(e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hero]);
   const clear = hero && overHero;
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [hero]);
 
   return (
-    <>
+    <OverHero.Provider value={setOverHero}>
       <header className={`glass [view-transition-name:topbar] top-0 z-30 hidden h-16 items-center justify-between border-x-0 border-t-0 px-6 md:flex ${hero ? 'fixed inset-x-0' : 'sticky'} ${clear ? 'border-white/15 bg-white/10 text-white' : ''}`}>
         <Link to="/" viewTransition aria-label="Bolwerken, naar Start" className="flex min-h-[44px] min-w-[44px] items-center"><img src="/icon.svg" width="32" height="32" alt="" /></Link>
         <nav className={`flex gap-0.5 rounded-full border p-[3px] ${clear ? 'border-white/20 bg-white/10' : 'bg-card/70'}`}>
@@ -79,6 +80,6 @@ export function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-    </>
+    </OverHero.Provider>
   );
 }

@@ -27,7 +27,7 @@ export default function Home() {
       <Hero>
         <h1 className="text-[32px] font-bold tracking-tight md:text-[40px]">Bolwerken</h1>
         {hint && <p className="opacity-75">{hint}</p>}
-        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
+        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
           <label htmlFor="order" className="sr-only">Bestelnummer</label>
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
             className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder="bijv. A2K8290LP8" />
