@@ -84,15 +84,34 @@ test('refusals', () => {
   assert.deepEqual(orderSequence(db2, 'F'), { year: 2027, sequence: 1 });
 });
 
-test('last sync exactly 90 days back: window stays 90 days, no gap', () => {
+test('last sync exactly 90 days back: coverage restarts, that year offset cleared', () => {
   const db = openDb(':memory:');
   markSynced(db, '2026-08-01');
+  setOffset(db, 2026, 5);
   const d = daysToSync(db, '2026-10-30');
   assert.equal(d.length, 90);
   assert.equal(d[0], '2026-08-02');
-  assert.equal(d[89], '2026-10-30');
   markSynced(db, '2026-10-30');
-  assert.equal(numberingState(db).coverageStart, '2026-05-04');
+  assert.deepEqual(numberingState(db), { coverageStart: '2026-08-02', offsetYear: 2026, offset: null });
+});
+
+test('last sync 88 days back: not a gap, resumes one day back', () => {
+  const db = openDb(':memory:');
+  markSynced(db, '2026-08-03');
+  setOffset(db, 2026, 5);
+  const d = daysToSync(db, '2026-10-30');
+  assert.equal(d.length, 90);
+  assert.equal(d[0], '2026-08-02');
+  markSynced(db, '2026-10-30');
+  assert.deepEqual(numberingState(db), { coverageStart: '2026-05-06', offsetYear: 2026, offset: 5 });
+});
+
+test('upsertOrders skips invalid dates and empty ids with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const db = openDb(':memory:');
+  up(db, ['A', 'nonsense'], ['', '2026-01-01T10:00:00Z'], ['B', '2026-01-01T10:00:00Z']);
+  assert.deepEqual(db.prepare('SELECT order_id FROM order_index').all().map((r) => r.order_id), ['B']);
+  assert.equal(warn.mock.calls[0].arguments[0], 'order index: skipped order A with invalid date');
 });
 
 test('re-upsert updates placed_at and day', () => {

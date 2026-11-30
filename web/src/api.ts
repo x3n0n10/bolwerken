@@ -49,7 +49,7 @@ export const getInvoice = (n: string) => json<InvoiceDetail>(`/invoices/${num(n)
 export const upload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload`, { method: 'POST' });
 export const refreshUpload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload/refresh`, { method: 'POST' });
 export const getSettings = () => json<SettingsView>('/settings');
-export const saveSettings = (patch: Partial<Settings> & { ordersBefore?: number }) =>
+export const saveSettings = (patch: Partial<Settings> & { ordersBefore?: number; offsetYear?: number }) =>
   json<SettingsView>('/settings', post(patch, 'PUT'));
 export const numberExample = (format: string) => json<{ formatted: string }>(`/settings/number-example?format=${num(format)}`);
 const file = <T>(path: string, f: File) => json<T>(path, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });

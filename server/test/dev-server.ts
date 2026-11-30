@@ -8,6 +8,7 @@ import { BolApi } from '../src/bol/api.ts';
 import type { BolClient } from '../src/bol/client.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db.ts';
+import { OrderSync } from '../src/orderSync.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 import { fx } from './fixtures.ts';
@@ -31,5 +32,8 @@ const dir = mkdtempSync(join(tmpdir(), 'bolwerken-dev-'));
 const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', CHROMIUM_NO_SANDBOX: 'true', PORT: '3000', ...process.env, DATA_DIR: dir, INVOICES_DIR: dir });
 const db = openDb(join(dir, 'bolwerken.db'));
 const renderer = await Renderer.launch(config);
-createApp({ config, db, api: new BolApi(client, config.tz), renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), orderSync: { sync: async () => {} } })
+const api = new BolApi(client, config.tz);
+const orderSync = new OrderSync({ db, api, tz: config.tz });
+orderSync.start();
+createApp({ config, db, api, renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), orderSync })
   .listen(config.port, () => console.log(`dev server on ${config.port}`));

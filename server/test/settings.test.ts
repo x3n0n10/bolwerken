@@ -87,12 +87,14 @@ test('PUT ordersBefore: stored with settings; invalid or not needed -> 400', asy
   const t = setup();
   assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: 5 })).status, 400); // no offsetYear yet
   cover(t.db, '2026-06-02');
-  const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, city: 'Utrecht' });
+  const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, offsetYear: 2026, city: 'Utrecht' });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).numbering.offset, 87);
   assert.equal(numberingState(t.db).offset, 87);
   for (const bad of [-1, 1.5, '3', null])
-    assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, city: 'Elders' })).status, 400, String(bad));
+    assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, offsetYear: 2026, city: 'Elders' })).status, 400, String(bad));
+  for (const body of [{ ordersBefore: 9, city: 'Elders' }, { ordersBefore: 9, offsetYear: 2025, city: 'Elders' }])
+    assert.equal((await t.json('PUT', '/api/settings', body)).status, 409);
   assert.equal(getSettings(t.db).city, 'Utrecht');
   assert.equal(numberingState(t.db).offset, 87);
   t.close();

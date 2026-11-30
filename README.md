@@ -29,7 +29,7 @@ docker compose up -d
 | `READ_ONLY` | `false` | `true`: the bol client refuses every non-GET request, so nothing is ever uploaded. Use it while trying the app with real credentials |
 | `BOL_DEMO` | `false` | `true`: use bol's demo environment and its demo data |
 | `BOL_DEBUG` | `false` | `true`: log every bol request (method, full URL with query, status) and the body of error responses. No tokens are logged |
-| `TZ` | `Europe/Amsterdam` | invoice dates and yearly counter reset |
+| `TZ` | `Europe/Amsterdam` | invoice date, and which year an order falls in |
 | `DATA_DIR` | `/data` | SQLite database, logo, fonts |
 | `INVOICES_DIR` | `/invoices` | generated PDFs |
 | `PORT` | `3000` | listen port |

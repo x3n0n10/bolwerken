@@ -74,6 +74,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const { offsetYear } = numberingState(db);
     if (ob !== undefined) {
       if (offsetYear === null) return bad(res, 'Er hoeft nu geen aantal ingevuld te worden');
+      if ((req.body as Record<string, unknown>).offsetYear !== offsetYear) return void res.status(409).json({ error: 'Het aantal bestellingen hoort bij een ander jaar; laad de pagina opnieuw' });
       if (typeof ob !== 'number' || !Number.isSafeInteger(ob) || ob < 0) return bad(res, 'Het aantal bestellingen moet een geheel getal vanaf 0 zijn.');
     }
     transaction(db, () => {

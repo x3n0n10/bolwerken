@@ -31,16 +31,23 @@ export function upsertOrders(db: Db, orders: { orderId: string; placedAt: string
   const st = db.prepare(
     'INSERT INTO order_index (order_id, placed_at, day) VALUES (?, ?, ?) ON CONFLICT(order_id) DO UPDATE SET placed_at = excluded.placed_at, day = excluded.day');
   transaction(db, () => {
-    for (const o of orders) st.run(o.orderId, new Date(o.placedAt).toISOString(), localDate(o.placedAt, tz));
+    for (const o of orders) {
+      const at = new Date(o.placedAt);
+      if (!o.orderId || Number.isNaN(at.getTime())) { console.warn(`order index: skipped order ${o.orderId} with invalid date`); continue; }
+      st.run(o.orderId, at.toISOString(), localDate(o.placedAt, tz));
+    }
   });
 }
+
+// Resuming one day before `last` must still fit in the 90-day window, else coverage restarts.
+const isGap = (last: string, today: string): boolean => addDays(last, -1) < addDays(today, -89);
 
 const max = (a: string, b: string): string => (a > b ? a : b);
 
 export function daysToSync(db: Db, today: string): string[] {
   const last = getMeta(db, 'last_synced_day');
   const floor = addDays(today, -89); // never exceed the 90-day window
-  const start = last !== null && last >= addDays(today, -90) ? max(addDays(last, -1), floor) : floor;
+  const start = last !== null && !isGap(last, today) ? addDays(last, -1) : floor;
   const days: string[] = [];
   for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
   return days;
@@ -51,7 +58,7 @@ export function markSynced(db: Db, today: string): void {
     const last = getMeta(db, 'last_synced_day');
     const start = addDays(today, -89);
     if (getMeta(db, 'coverage_start') === null) setMeta(db, 'coverage_start', start);
-    else if (last !== null && last < addDays(today, -90)) {
+    else if (last !== null && isGap(last, today)) {
       setMeta(db, 'coverage_start', start);
       db.prepare('DELETE FROM year_offsets WHERE year = ?').run(Number(start.slice(0, 4)));
     }

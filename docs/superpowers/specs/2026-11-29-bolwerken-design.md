@@ -230,8 +230,9 @@ app keeps its own index:
   invoice_number.
 - `bol_uploads`: invoice_id, shipment_id (unique), status, process_id,
   updated_at. One row per shipment.
-- `order_index`: order_id (unique), placed_at (ISO). Every bol order, only
-  these two fields (see Order index).
+- `order_index`: order_id (unique), placed_at (UTC ISO), day (local date).
+  Every bol order, only these fields (see Order index).
+- `meta`: key/value sync state (`last_synced_day`, `coverage_start`).
 - `year_offsets`: year (unique), orders_before (number of orders that year
   placed before the index's coverage start).
 - `settings`: key/value for user-edited config only (company details, texts,

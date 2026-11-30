@@ -41,7 +41,7 @@ function Form({ view }: { view: SettingsView }) {
   const { logoFile: _l, customFontFile: _c, ...writable } = s;
   const lines = s.extraLines.filter((l) => l.trim());
   const body = () => ({ ...writable, extraLines: lines });
-  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore) }) });
+  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore), offsetYear }) });
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
 
   // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
