@@ -1,13 +1,12 @@
 import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, Snapshot } from '../bol/types.ts';
-import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT, type Cents } from '../money.ts';
+import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
 import { invoiceableItems, latestShipDate } from '../bol/api.ts';
 
 export interface InvoiceInput {
   snapshot: Snapshot; settings: Settings; fontCss: string; logoDataUri: string | null;
   invoiceNumber: string; invoiceDate: Date; tz: string;
-  shippingCost: Cents | null; // already resolved by the caller
   preview: boolean;
 }
 
@@ -44,12 +43,11 @@ const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
     `<td class="n">${r.qty}</td><td class="n">${r.price}</td><td class="n">${r.total}</td></tr>`;
   const body = items.map((it) => row({ thumb: i.snapshot.thumbnails[it.ean], title: it.title, ean: it.ean, qty: String(it.quantityShipped),
     price: formatEuro(shownUnitPrice(it)) + (isDiscounted(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
-  if (i.shippingCost && i.shippingCost > 0) body.push(row({ title: 'Verzendkosten', ean: '', qty: '1', price: formatEuro(i.shippingCost), total: formatEuro(i.shippingCost) }));
   return `<table class="items"><thead><tr><th></th><th>Artikel</th><th>EAN</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}</tbody></table>`;
 };
 
 const totals = (i: InvoiceInput, items: OrderItem[]) => {
-  const t = invoiceTotals(items, i.shippingCost);
+  const t = invoiceTotals(items);
   return `<table class="totals"><tr><td>Subtotaal (excl. btw)</td><td class="n">${formatEuro(t.subtotal)}</td></tr>` +
     `<tr><td>Btw ${VAT_PERCENT}%</td><td class="n">${formatEuro(t.vat)}</td></tr>` +
     `<tr class="grand"><td>Totaal (incl. btw)</td><td class="n">${formatEuro(t.total)}</td></tr></table>`;

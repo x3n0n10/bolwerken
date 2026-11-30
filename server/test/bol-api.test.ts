@@ -35,7 +35,6 @@ test('single order maps item, customer, shipmentIds', async () => {
     quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-11-02' });
   assert.deepEqual(o.customer, { name: 'Jan Jansen', street: 'Voorbeeldstraat 12 A', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' });
   assert.deepEqual(o.shipmentIds, ['S1']);
-  assert.equal(o.shippingCost, null);
   assert.equal(o.orderDate, '2026-11-01T10:15:00+01:00');
 });
 

@@ -23,11 +23,11 @@ const item = (id: string, shipped: number) => ({ orderItemId: id, ean: '87123456
   quantity: 1, quantityShipped: shipped, quantityCancelled: 0, shipDate: '2026-11-04' });
 const orders: Record<string, OrderData> = {
   '1000001': { orderId: '1000001', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
-    items: [item('OI1', 1)], shippingCost: null, shipmentIds: ['S1', 'S2'] },
+    items: [item('OI1', 1)], shipmentIds: ['S1', 'S2'] },
   '1000002': { orderId: '1000002', orderDate: '2026-11-02T10:00:00+01:00', customer: { name: 'Piet Pietersen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 2', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
-    items: [item('OI2', 1)], shippingCost: 495, shipmentIds: ['S3'] },
+    items: [item('OI2', 1)], shipmentIds: ['S3'] },
   '1000003': { orderId: '1000003', orderDate: '2026-11-03T10:00:00+01:00', customer: { name: 'Kees Klein', street: 'Voorbeeldstraat 3', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
-    items: [item('OI3', 0)], shippingCost: null, shipmentIds: [] },
+    items: [item('OI3', 0)], shipmentIds: [] },
 };
 const api = {
   getOrder: async (id: string) => { const o = orders[id]; if (!o) throw new BolNotFoundError(); return structuredClone(o); },
@@ -58,7 +58,7 @@ function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf
 
 test('two concurrent confirms on one snapshot -> one invoice, other gets 409', async () => {
   const t = setup(); const id = await t.load('1000001');
-  const rs = await Promise.all([t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null }), t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })]);
+  const rs = await Promise.all([t.post(`/api/snapshots/${id}/confirm`, {}), t.post(`/api/snapshots/${id}/confirm`, {})]);
   assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
   const conflict = await rs.find((r) => r.status === 409)!.json();
   assert.match(conflict.invoiceNumber, /^\d{4}-0001$/);
@@ -69,7 +69,7 @@ test('two concurrent confirms on one snapshot -> one invoice, other gets 409', a
 
 test('concurrent confirms on two orders -> distinct consecutive numbers', async () => {
   const t = setup(); const [a, b] = [await t.load('1000001'), await t.load('1000002')];
-  const rs = await Promise.all([a, b].map((id) => t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })));
+  const rs = await Promise.all([a, b].map((id) => t.post(`/api/snapshots/${id}/confirm`, {})));
   const nums = (await Promise.all(rs.map((r) => r.json()))).map((j) => j.invoiceNumber).sort();
   const y = year(t.config.tz);
   assert.deepEqual(nums, [`${y}-0001`, `${y}-0002`]);
@@ -81,7 +81,7 @@ test('lost counter race -> retries with next number, no leftover temp file', asy
   let first = true;
   const t = setup((real) => async (html) => { const pdf = await real(html); if (first) { first = false; setNextValue(t.db, year(t.config.tz), 2); } return pdf; });
   const id = await t.load('1000001');
-  const r = await (await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).json();
+  const r = await (await t.post(`/api/snapshots/${id}/confirm`, {})).json();
   assert.match(r.invoiceNumber, /-0002$/);
   assert.equal(t.files().length, 1);
   assert.ok(!t.files()[0].startsWith('.tmp-'));
@@ -92,7 +92,7 @@ test('final file already exists (e.g. older format with / instead of -) -> 409 b
   const t = setup(); const id = await t.load('1000001');
   const final = join(t.config.invoicesDir, `${year(t.config.tz)}-0001.pdf`);
   writeFileSync(final, 'old');
-  const r = await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 409);
   assert.match((await r.json()).error, /al een PDF met dit factuurnummer/);
   assert.equal(readFileSync(final, 'utf8'), 'old');
@@ -104,7 +104,7 @@ test('final file already exists (e.g. older format with / instead of -) -> 409 b
 
 test('render failure -> no row, no file, counter unchanged', async () => {
   const t = setup(() => async () => { throw new Error('boom'); }); const id = await t.load('1000001');
-  const r = await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 500);
   assert.deepEqual(await r.json(), { error: 'Er ging iets mis' });
   assert.equal(listInvoices(t.db).length, 0);
@@ -115,7 +115,7 @@ test('render failure -> no row, no file, counter unchanged', async () => {
 
 test('expired snapshot -> 410, counter unchanged, invoices dir empty', async () => {
   const t = setup();
-  const r = await t.post('/api/snapshots/nope/confirm', { shippingCost: null });
+  const r = await t.post('/api/snapshots/nope/confirm', {});
   assert.equal(r.status, 410);
   assert.equal((await r.json()).error, 'Deze bestelling is verlopen, laad hem opnieuw');
   assert.equal(t.next(), 1);
@@ -125,17 +125,17 @@ test('expired snapshot -> 410, counter unchanged, invoices dir empty', async () 
 
 test('order with nothing shipped -> 422', async () => {
   const t = setup(); const id = await t.load('1000003');
-  assert.equal((await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).status, 422);
+  assert.equal((await t.post(`/api/snapshots/${id}/confirm`, {})).status, 422);
   assert.equal(t.next(), 1);
   t.close();
 });
 
 test('incomplete company settings -> 422 on confirm, preview still works', async () => {
   const t = setup(); saveSettings(t.db, { kvk: '' }); const id = await t.load('1000001');
-  const r = await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
+  const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 422);
   assert.match((await r.json()).error, /bedrijfsgegevens/);
-  assert.equal((await t.post(`/api/snapshots/${id}/preview`, { shippingCost: null })).status, 200);
+  assert.equal((await t.post(`/api/snapshots/${id}/preview`, {})).status, 200);
   t.close();
 });
 
@@ -155,7 +155,7 @@ test('GET /api/orders/" 12ab " -> 400; unknown -> 404 Dutch message; alphanumeri
 
 test('order response and requests carry invoice info', async () => {
   const t = setup(); const id = await t.load('1000001');
-  await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null });
+  await t.post(`/api/snapshots/${id}/confirm`, {});
   const o = await (await fetch(`${t.base}/api/orders/1000001`)).json();
   assert.match(o.existingInvoice, /-0001$/);
   assert.equal(o.unshippedCount, 0);
@@ -173,19 +173,17 @@ test('requests: one row per order, earliest requestedAt kept', async () => {
 
 test('preview does not advance the counter', async () => {
   const t = setup(); const id = await t.load('1000001');
-  const r = await t.post(`/api/snapshots/${id}/preview`, { shippingCost: 495 });
+  const r = await t.post(`/api/snapshots/${id}/preview`, {});
   assert.equal(r.headers.get('content-type'), 'application/pdf');
   assert.equal((await r.arrayBuffer()).byteLength > 1000, true);
   assert.equal(t.next(), 1);
-  assert.equal((await t.post(`/api/snapshots/${id}/preview`, { shippingCost: -1 })).status, 400);
-  assert.equal((await t.post(`/api/snapshots/${id}/preview`, { shippingCost: 1.5 })).status, 400);
   t.close();
 });
 
 test('year rollover: last invoice 2026-0007, confirm on 2027-01-01 -> 2027-0001', async () => {
   const t = setup(); setNextValue(t.db, '2026', 8);
   t.deps.snapshots.get = () => ({ ...orders['1000001'], id: 's', createdAt: 0, thumbnails: {} });
-  const r = await confirmInvoice(t.deps, 's', null, new Date('2027-01-01T12:00:00+01:00'));
+  const r = await confirmInvoice(t.deps, 's', new Date('2027-01-01T12:00:00+01:00'));
   assert.equal(r.invoiceNumber, '2027-0001');
   assert.equal(peekNextNumber(t.db, '{YYYY}-{NUMBER:4}', new Date('2026-06-01'), 'Europe/Amsterdam').value, 8);
   t.close();
@@ -193,7 +191,7 @@ test('year rollover: last invoice 2026-0007, confirm on 2027-01-01 -> 2027-0001'
 
 test('stored PDF is byte-identical on re-download; download flag sets attachment', async () => {
   const t = setup(); const id = await t.load('1000001');
-  const { invoiceNumber } = await (await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).json();
+  const { invoiceNumber } = await (await t.post(`/api/snapshots/${id}/confirm`, {})).json();
   const onDisk = readFileSync(join(t.config.invoicesDir, `${invoiceNumber}.pdf`));
   const a = await fetch(`${t.base}/api/invoices/${invoiceNumber}/pdf`);
   assert.equal(a.headers.get('content-security-policy'), null);
@@ -209,7 +207,7 @@ test('stored PDF is byte-identical on re-download; download flag sets attachment
 
 test('confirm creates one bol_uploads row (status none) per shipment', async () => {
   const t = setup(); const id = await t.load('1000001');
-  const { invoiceNumber } = await (await t.post(`/api/snapshots/${id}/confirm`, { shippingCost: null })).json();
+  const { invoiceNumber } = await (await t.post(`/api/snapshots/${id}/confirm`, {})).json();
   const detail = await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json();
   assert.deepEqual(detail.uploads.map((u: { shipment_id: string; status: string }) => [u.shipment_id, u.status]), [['S1', 'none'], ['S2', 'none']]);
   assert.equal(listUploads(t.db, detail.id).length, 2);
@@ -217,14 +215,11 @@ test('confirm creates one bol_uploads row (status none) per shipment', async () 
   t.close();
 });
 
-test('manual shipping ignored when snapshot has a bol shipping cost; used otherwise', async () => {
+test('history row stores the items total and company as customer name', async () => {
   const t = setup();
-  const withBol = await t.load('1000002'), without = await t.load('1000001');
-  await t.post(`/api/snapshots/${withBol}/confirm`, { shippingCost: 9999 });
-  await t.post(`/api/snapshots/${without}/confirm`, { shippingCost: 495 });
-  const rows = listInvoices(t.db).reverse();
-  assert.equal(rows[0].total_incl_vat, 1299 + 495); // bol cost 495, not 9999
+  await t.post(`/api/snapshots/${await t.load('1000002')}/confirm`, {});
+  const rows = listInvoices(t.db);
+  assert.equal(rows[0].total_incl_vat, 1299);
   assert.equal(rows[0].customer_name, 'Voorbeeld BV');
-  assert.equal(rows[1].total_incl_vat, 1299 + 495);
   t.close();
 });

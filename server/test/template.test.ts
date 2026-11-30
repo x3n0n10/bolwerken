@@ -14,7 +14,7 @@ const settings: Settings = {
   signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', numberFormat: '{YYYY}-{NUMBER:4}',
 };
 const snap: Snapshot = {
-  id: 's1', createdAt: 0, orderId: 'A000TEST', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], shippingCost: null,
+  id: 's1', createdAt: 0, orderId: 'A000TEST', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'],
   customer: { name: 'Jan Jansen', street: 'Klantlaan 2', postalCode: '5678 CD', city: "'s-Hertogenbosch", countryCode: 'NL' },
   items: [
     { orderItemId: '1', ean: '1111111111111', title: 'Widget Müller', unitPrice: 1000, totalPrice: 3000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
@@ -22,11 +22,11 @@ const snap: Snapshot = {
   ],
   thumbnails: {},
 };
-const render = (o: { snapshot?: Partial<Snapshot>; settings?: Partial<Settings>; shippingCost?: number | null; preview?: boolean } = {}) =>
+const render = (o: { snapshot?: Partial<Snapshot>; settings?: Partial<Settings>; preview?: boolean } = {}) =>
   renderInvoiceHtml({
     snapshot: { ...snap, ...o.snapshot }, settings: { ...settings, ...o.settings }, fontCss: '', logoDataUri: null,
     invoiceNumber: '2026-0001', invoiceDate: new Date('2026-11-05T12:00:00Z'), tz: 'Europe/Amsterdam',
-    shippingCost: o.shippingCost ?? null, preview: o.preview ?? false,
+    preview: o.preview ?? false,
   });
 
 test('escapes customer text', () => {
@@ -53,11 +53,10 @@ test('only shipped quantities listed; cancelled items absent', () => {
   assert.ok(!h.includes('Cancelled thing') && h.includes('Widget Müller'));
   assert.ok(h.includes(formatEuro(2000)));
 });
-test('totals match computeTotals incl. shipping', () => {
-  const h = render({ shippingCost: 495 });
-  const t = computeTotals([{ quantity: 2, unitPrice: 1000 }], 495);
-  for (const c of [t.subtotal, t.vat, t.total, 495]) assert.ok(h.includes(formatEuro(c)));
-  assert.ok(h.includes('Verzendkosten') && !render().includes('Verzendkosten'));
+test('totals match computeTotals', () => {
+  const h = render();
+  const t = computeTotals([{ quantity: 2, unitPrice: 1000 }]);
+  for (const c of [t.subtotal, t.vat, t.total]) assert.ok(h.includes(formatEuro(c)));
 });
 test('preview flag adds VOORBEELD, final does not', () => {
   assert.ok(render({ preview: true }).includes('VOORBEELD'));

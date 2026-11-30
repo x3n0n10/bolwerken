@@ -61,7 +61,7 @@ export class BolApi {
       return item;
     });
     return { orderId: order.orderId, orderDate: order.orderPlacedDateTime, customer: toCustomer(order),
-      items, shippingCost: null, shipmentIds: shipments.map((x) => x.shipmentId) };
+      items, shipmentIds: shipments.map((x) => x.shipmentId) };
   }
 
   listInvoiceRequests({ refresh = false }: { refresh?: boolean } = {}): Promise<InvoiceRequest[]> {

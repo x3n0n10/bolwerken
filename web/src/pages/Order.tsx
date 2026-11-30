@@ -19,7 +19,6 @@ export default function Order() {
   const c = order.customer;
   const shipped = invoiceableItems(order);
   const dates = shipDates(shipped);
-  const hasShipping = order.shippingCost !== null;
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Bestelling {order.orderId}</h1>
@@ -70,14 +69,13 @@ export default function Order() {
         })}
       </ul>
 
-      {hasShipping && <p className="flex justify-between"><span>Verzendkosten</span><span>{formatEuro(order.shippingCost!)}</span></p>}
       <p className="flex justify-between font-semibold">
-        <span>Totaal (verzonden artikelen){hasShipping && ' incl. verzendkosten'}</span>
-        <span>{formatEuro(invoiceTotals(shipped, order.shippingCost).total)}</span>
+        <span>Totaal (verzonden artikelen)</span>
+        <span>{formatEuro(invoiceTotals(shipped).total)}</span>
       </p>
 
       {!existingInvoice && (
-        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}${hasShipping ? '' : '&ship=1'}`)}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`)}>
           Factuur maken
         </button>
       )}

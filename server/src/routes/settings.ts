@@ -129,7 +129,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const now = new Date();
     const invoiceNumber = formatInvoiceNumber(settings.numberFormat, p.nextNumber ?? peekNextNumber(db, settings.numberFormat, now, config.tz).value, now, config.tz);
     const snapshot = sampleSnapshot();
-    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, invoiceNumber, snapshot.shippingCost, now, true, { fontCss: fontFaceCss(settings, config.dataDir) });
+    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, invoiceNumber, now, true, { fontCss: fontFaceCss(settings, config.dataDir) });
     res.type('application/pdf').set('Cache-Control', 'no-store').send(pdf);
   });
   return r;

@@ -3,8 +3,8 @@ export const VAT_PERCENT = 21;
 export const lineTotal = (l: { quantity: number; unitPrice: Cents }): Cents => l.quantity * l.unitPrice;
 
 // bol prices include 21% VAT; round only on the total.
-export function computeTotals(lines: { quantity: number; unitPrice: Cents }[], shipping: Cents | null): { total: Cents; vat: Cents; subtotal: Cents } {
-  const total = lines.reduce((s, l) => s + lineTotal(l), shipping ?? 0);
+export function computeTotals(lines: { quantity: number; unitPrice: Cents }[]): { total: Cents; vat: Cents; subtotal: Cents } {
+  const total = lines.reduce((s, l) => s + lineTotal(l), 0);
   const vat = Math.round(total * VAT_PERCENT / (100 + VAT_PERCENT));
   return { total, vat, subtotal: total - vat };
 }
@@ -28,5 +28,5 @@ export function shownUnitPrice(i: Item): Cents {
 export const DISCOUNT_LABEL = 'incl. korting';
 
 // Totals of what gets invoiced; the stored total and the template both use this.
-export const invoiceTotals = (items: Item[], shipping: Cents | null) =>
-  computeTotals(items.map((i) => ({ quantity: 1, unitPrice: shippedLineTotal(i) })), shipping);
+export const invoiceTotals = (items: Item[]) =>
+  computeTotals(items.map((i) => ({ quantity: 1, unitPrice: shippedLineTotal(i) })));

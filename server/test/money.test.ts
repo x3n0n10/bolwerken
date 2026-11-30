@@ -4,10 +4,10 @@ import { computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, shownUnit
 import { formatEuro, formatDate, localDate } from '../src/format.ts';
 
 test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', () => {
-  assert.deepEqual(computeTotals([{ quantity: 1, unitPrice: 12100 }], null), { total: 12100, vat: 2100, subtotal: 10000 });
-  assert.deepEqual(computeTotals([{ quantity: 1, unitPrice: 1000 }], null), { total: 1000, vat: 174, subtotal: 826 });
-  assert.deepEqual(computeTotals([{ quantity: 3, unitPrice: 333 }, { quantity: 1, unitPrice: 1 }], 495), { total: 1495, vat: 259, subtotal: 1236 });
-  assert.deepEqual(computeTotals([], null), { total: 0, vat: 0, subtotal: 0 });
+  assert.deepEqual(computeTotals([{ quantity: 1, unitPrice: 12100 }]), { total: 12100, vat: 2100, subtotal: 10000 });
+  assert.deepEqual(computeTotals([{ quantity: 1, unitPrice: 1000 }]), { total: 1000, vat: 174, subtotal: 826 });
+  assert.deepEqual(computeTotals([{ quantity: 3, unitPrice: 333 }, { quantity: 1, unitPrice: 1 }]), { total: 1000, vat: 174, subtotal: 826 });
+  assert.deepEqual(computeTotals([]), { total: 0, vat: 0, subtotal: 0 });
 });
 
 test('formatDate: bare date is a calendar date in any tz', () => {
@@ -36,5 +36,5 @@ test('discounts: line total and shown unit price follow bol totalPrice, also on 
   const partial = { quantity: 3, quantityShipped: 2, unitPrice: 1000, totalPrice: 2500 }; // 2500*2/3 = 1666.67
   assert.deepEqual([shippedLineTotal(partial), shownUnitPrice(partial)], [1667, 834]);
   assert.equal(shownUnitPrice({ ...partial, quantityShipped: 0 }), 833);
-  assert.equal(invoiceTotals([plain, full, partial], 495).total, 2000 + 2398 + 1667 + 495);
+  assert.equal(invoiceTotals([plain, full, partial]).total, 2000 + 2398 + 1667);
 });

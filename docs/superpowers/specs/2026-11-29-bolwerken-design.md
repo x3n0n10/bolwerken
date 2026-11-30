@@ -128,16 +128,14 @@ of the flow.
      if consumer requests don't appear in the bol list.
    - Link to History and Settings.
 2. **Order overview**: customer (and company, if any), billing address, order
-   date, ship date(s), items (picture, name, EAN, qty, price), shipping costs
-   if any, total. Only shipped items count; cancelled items are listed greyed
+   date, ship date(s), items (picture, name, EAN, qty, price), total.
+   Only shipped items count; cancelled items are listed greyed
    out and never invoiced. If some items are still unshipped, show a warning
    ("2 items not shipped yet; they won't be on the invoice") but allow
    continuing. If an invoice already exists for this order, say so and link to
    it instead of offering a new one.
 3. **Preview**: the invoice with the number it *will* get, shown with a
-   "PREVIEW" watermark. If bol's data has no shipping cost, a "shipping costs
-   (incl. VAT)" field sits here, empty by default; changing it re-renders the
-   preview (debounced). Buttons: Back, Confirm.
+   "PREVIEW" watermark. Buttons: Back, Confirm.
 4. **Issued invoice**: Download PDF, Print, Upload to bol. Upload sends the
    stored PDF file (never re-rendered) to every shipment of the order (an order shipped in two parcels has two
    shipments), shows progress (bol processes async) and the final status per
@@ -214,13 +212,11 @@ in-memory snapshot (see Rendering).
 ### Money
 
 - Amounts are integer cents. bol prices include VAT.
-- Per line: line total incl. VAT = unit price × qty. Shipping (if any) is one
-  more line.
+- Per line: line total incl. VAT = unit price × qty.
 - Total incl. VAT = sum of line totals. VAT = round(total × 21 / 121).
   Subtotal excl. VAT = total − VAT. Round once on the totals so the invoice
   always adds up.
-- Must have unit tests: rounding cases, single/multiple items, shipping
-  on/off.
+- Must have unit tests: rounding cases, single/multiple items.
 
 ### Invoice content
 
@@ -245,7 +241,7 @@ The user wants the new one to look significantly better than the current one.
 - Item table: small product picture, name, EAN, quantity, unit price incl. VAT,
   line total (invoiced items, see Order overview). Continues across pages with the table header
   repeated.
-- Shipping line if any; subtotal excl. VAT; VAT 21%; total incl. VAT.
+- Subtotal excl. VAT; VAT 21%; total incl. VAT.
 - Payment status: a configurable line, default "Betaald via bol.com".
 - Free texts: header text, thank-you text, closing + signature name, footer
   text; page X of Y.
@@ -319,7 +315,7 @@ The user wants the new one to look significantly better than the current one.
   v10 spec, behind a mock bol client.
 - bol's demo environment (`BOL_DEMO=true`) for clicking through the flow.
 - Real credentials only with `READ_ONLY=true`: used to read real orders and
-  invoice requests, to settle the open items about shipping costs and consumer
+  invoice requests, to settle the open item about consumer
   requests. Never an upload during development.
 - Unit tests at least for: money/VAT, number formatting and counters (incl.
   year rollover and refusal of colliding settings), the confirm race (two
@@ -334,8 +330,6 @@ The user wants the new one to look significantly better than the current one.
   discussed, with mockups. Build a clean, modern default first (clear
   hierarchy, accent colour, generous whitespace). Keep the template easy to
   rearrange.
-- **Shipping costs**: confirm whether bol's order data carries them. The manual
-  field covers the case where it doesn't.
 - **Invoice requests list**: confirm whether consumer requests appear.
 - **Corrections**: if an issued invoice is wrong, Dutch practice is a credit
   note plus a new invoice. Not in v1. For now an issued invoice is final.

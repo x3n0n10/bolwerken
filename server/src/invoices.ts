@@ -8,7 +8,7 @@ import { invoiceableItems } from './bol/api.ts';
 import type { Snapshot } from './bol/types.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
-import { invoiceTotals, type Cents } from './money.ts';
+import { invoiceTotals } from './money.ts';
 import { fileStem, peekNextNumber, setNextValue } from './numbering.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
@@ -43,22 +43,19 @@ export async function readInvoicePdf({ config }: { config: Config }, invoiceNumb
   return readFile(path);
 }
 
-// The manual value only counts when bol gave no shipping cost.
-const effectiveShipping = (s: Snapshot, manual: Cents | null): Cents | null => s.shippingCost ?? manual;
-
 // `assets` overrides the cached font/logo, e.g. for unsaved settings in the sample preview.
-export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, shippingCost: Cents | null, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
+export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
   return deps.renderer.renderPdf(renderInvoiceHtml({
     snapshot, settings, ...deps.assets.get(), ...assets,
-    invoiceNumber, invoiceDate: now, tz: deps.config.tz, shippingCost, preview,
+    invoiceNumber, invoiceDate: now, tz: deps.config.tz, preview,
   }));
 }
 
-export function previewPdf(deps: InvoiceDeps, snapshotId: string, manualShipping: Cents | null, now = new Date()): Promise<Buffer> {
+export function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
   const snap = snapshotOrThrow(deps, snapshotId);
   const settings = getSettings(deps.db);
   const next = peekNextNumber(deps.db, settings.numberFormat, now, deps.config.tz);
-  return renderPdf(deps, settings, snap, next.formatted, effectiveShipping(snap, manualShipping), now, true);
+  return renderPdf(deps, settings, snap, next.formatted, now, true);
 }
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
@@ -69,13 +66,12 @@ const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, shippingCost: Cents | null, now = new Date()): Promise<{ invoiceNumber: string }> =>
-  exclusive(() => confirm(deps, snapshotId, shippingCost, now));
+export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ invoiceNumber: string }> =>
+  exclusive(() => confirm(deps, snapshotId, now));
 
-async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Cents | null, now: Date) {
+async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const { db, config } = deps;
   const snap = snapshotOrThrow(deps, snapshotId);
-  const shipping = effectiveShipping(snap, manualShipping);
   const items = invoiceableItems(snap);
   const existing = findInvoiceByOrder(db, snap.orderId);
   if (existing) throw new AlreadyInvoicedError(existing.invoice_number);
@@ -83,7 +79,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
   const settings = getSettings(db);
   if (![settings.companyName, settings.street, settings.postalCode, settings.city, settings.kvk, settings.btw].every((v) => v.trim()))
     throw new SettingsIncompleteError();
-  const total = invoiceTotals(items, shipping).total;
+  const total = invoiceTotals(items).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -91,7 +87,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, manualShipping: Ce
     const final = join(config.invoicesDir, invoiceFileName(cand.formatted));
     // e.g. 'F/0001' after 'F-0001' under an older format: refuse rather than inherit that PDF
     if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
-    const pdf = await renderPdf(deps, settings, snap, cand.formatted, shipping, now, false);
+    const pdf = await renderPdf(deps, settings, snap, cand.formatted, now, false);
     const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
     let committed = false;
     try {

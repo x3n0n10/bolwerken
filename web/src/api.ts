@@ -1,5 +1,4 @@
 import type { Config } from './tz.ts';
-import type { Cents } from '../../server/src/money.ts';
 import type { InvoiceRequest, Snapshot } from '../../server/src/bol/types.ts';
 import { normalizeOrderId } from '../../server/src/bol/api.ts';
 import type { listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
@@ -38,10 +37,10 @@ export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'E
 export const getConfig = () => json<Config>('/config');
 export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenRequest[]>(`/requests${refresh ? '?refresh=1' : ''}`, { signal });
 export const getOrder = (id: string, signal?: AbortSignal) => json<OrderView>(`/orders/${num(normalizeOrderId(id))}`, { signal });
-export const preview = async (snapshotId: string, shippingCost: Cents | null, signal?: AbortSignal): Promise<Blob> =>
-  (await send(`/snapshots/${num(snapshotId)}/preview`, { ...post({ shippingCost }), signal })).blob();
-export const confirm = (snapshotId: string, shippingCost: Cents | null) =>
-  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, post({ shippingCost }));
+export const preview = async (snapshotId: string, signal?: AbortSignal): Promise<Blob> =>
+  (await send(`/snapshots/${num(snapshotId)}/preview`, { method: 'POST', signal })).blob();
+export const confirm = (snapshotId: string) =>
+  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, { method: 'POST' });
 export const invoicePdfUrl = (n: string, download = false) => `/api/invoices/${num(n)}/pdf${download ? '?download=1' : ''}`;
 export const getInvoicePdf = async (n: string, signal?: AbortSignal): Promise<Blob> => (await send(`/invoices/${num(n)}/pdf`, { signal })).blob();
 export const getInvoices = () => json<InvoiceListItem[]>('/invoices');
