@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS bol_uploads (
 );
 CREATE INDEX IF NOT EXISTS bol_uploads_invoice ON bol_uploads(invoice_id);
 CREATE TABLE IF NOT EXISTS counters (scope TEXT PRIMARY KEY, next_value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS order_index (order_id TEXT PRIMARY KEY, placed_at TEXT NOT NULL, day TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS order_index_day ON order_index(day);
+CREATE TABLE IF NOT EXISTS year_offsets (year INTEGER PRIMARY KEY, orders_before INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
