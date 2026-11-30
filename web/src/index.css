@@ -27,10 +27,10 @@
   .btn-secondary { @apply btn bg-tint/10 text-tint hover:bg-tint/20; }
   .card { @apply rounded-card bg-card p-4; box-shadow: var(--card-shadow); }
   .group { @apply overflow-hidden rounded-card bg-card; box-shadow: var(--card-shadow); }
-  .row { @apply flex min-h-[44px] items-center gap-3 px-4 py-2; }
-  .group > .row + .row { box-shadow: inset 0 1px 0 rgb(var(--sep)); }
+  .row { @apply relative flex min-h-[44px] items-center gap-3 px-4 py-2; }
+  .group > .row + .row::before { content: ''; @apply absolute left-4 right-0 top-0 h-px bg-sep; }
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium; }
-  .field { @apply min-h-[44px] w-full rounded-full border border-sep bg-card px-4 text-fg placeholder:text-muted; }
+  .field { @apply min-h-[44px] w-full rounded-full border bg-card px-4 text-fg placeholder:text-muted; }
   .note-warn { @apply rounded-card bg-warn/15 p-4 text-fg; }
   .paper { @apply bg-white; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
   .note-info { @apply rounded-card bg-tint/10 p-4 text-fg; }
