@@ -7,6 +7,7 @@ import { csrfGuard, securityHeaders } from './http/security.ts';
 import { apiErrorHandler } from './http/errors.ts';
 import type { AssetCache } from './assets.ts';
 import type { BolApi } from './bol/api.ts';
+import type { OrderSync } from './orderSync.ts';
 import type { ThumbnailCache } from './images.ts';
 import { invoicesRouter } from './routes/invoices.ts';
 import { ordersRouter } from './routes/orders.ts';
@@ -19,6 +20,7 @@ import type { SnapshotStore } from './snapshots.ts';
 export type Services = {
   api: Pick<BolApi, 'getOrder' | 'listInvoiceRequests'> & UploadDeps['api']; renderer: Pick<Renderer, 'renderPdf' | 'rasterize'>;
   thumbs: Pick<ThumbnailCache, 'getMany'>; snapshots: SnapshotStore; assets: AssetCache;
+  orderSync: Pick<OrderSync, 'sync'>;
 };
 export type AppDeps = { config: Config; db: Db } & Services;
 

@@ -161,7 +161,7 @@ test('refresh polls once immediately: response shows fresh status', async () => 
 });
 
 function server(t: ReturnType<typeof setup>) {
-  const services = { api: { ...t.api, getOrder: async () => { throw new Error('unused'); }, listInvoiceRequests: async () => [] },
+  const services = { orderSync: { sync: async () => {} }, api: { ...t.api, getOrder: async () => { throw new Error('unused'); }, listInvoiceRequests: async () => [] },
     renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) }, thumbs: { getMany: async () => ({}) },
     snapshots: new SnapshotStore(), assets: new AssetCache(t.db, t.config.dataDir) };
   const s = createApp({ config: t.config, db: t.db, ...services }).listen(0);

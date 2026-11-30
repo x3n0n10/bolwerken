@@ -89,6 +89,20 @@ export class BolApi {
     return out;
   }
 
+  // Orders whose latest change was on `day`; bol pages hold 50.
+  async listOrdersChangedOn(day: string): Promise<{ orderId: string; placedAt: string }[]> {
+    const out: { orderId: string; placedAt: string }[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const r = await this.#c.requestJson<{ orders?: { orderId: string; orderPlacedDateTime: string }[] }>('GET', '/retailer/orders',
+        { query: { status: 'ALL', 'fulfilment-method': 'ALL', 'latest-change-date': day, page: String(page) } });
+      const orders = r.orders ?? [];
+      for (const o of orders) out.push({ orderId: o.orderId, placedAt: o.orderPlacedDateTime });
+      if (orders.length < 50) break;
+      if (page === 100) console.warn(`bol: order list for ${day} truncated at 100 pages`);
+    }
+    return out;
+  }
+
   async getPrimaryImageUrl(ean: string): Promise<string | null> {
     const r = await this.#c.request<{ assets?: { variants?: { url: string }[] }[] }>(
       'GET', `/retailer/products/${encodeURIComponent(ean)}/assets`, { query: { usage: 'PRIMARY' } });

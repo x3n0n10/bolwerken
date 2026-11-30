@@ -19,6 +19,7 @@ const client = {
   requestJson: async (_m: string, path: string, init?: { query?: Record<string, string> }) => {
     const id = path.match(/^\/retailer\/orders\/(.+)$/)?.[1];
     if (id) { if (!orders[id]) throw new Error('Bestelling niet gevonden'); return fx(orders[id]); }
+    if (path === '/retailer/orders') return init?.query?.page === '1' ? { orders: Object.values(orders).map((f) => { const o = fx(f) as { orderId: string; orderPlacedDateTime: string }; return { orderId: o.orderId, orderPlacedDateTime: o.orderPlacedDateTime }; }) } : {};
     if (path === '/retailer/shipments') return shipments(init?.query?.['order-id']);
     if (path === '/retailer/shipments/invoices/requests') return init?.query?.page === '1' ? fx('invoice-requests') : {};
     if (path.startsWith('/retailer/shipments/invoices/')) return { processStatusId: 'P1' };
@@ -30,5 +31,5 @@ const dir = mkdtempSync(join(tmpdir(), 'bolwerken-dev-'));
 const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', CHROMIUM_NO_SANDBOX: 'true', PORT: '3000', ...process.env, DATA_DIR: dir, INVOICES_DIR: dir });
 const db = openDb(join(dir, 'bolwerken.db'));
 const renderer = await Renderer.launch(config);
-createApp({ config, db, api: new BolApi(client, config.tz), renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir) })
+createApp({ config, db, api: new BolApi(client, config.tz), renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), orderSync: { sync: async () => {} } })
   .listen(config.port, () => console.log(`dev server on ${config.port}`));

@@ -5,6 +5,7 @@ import { BolClient } from './bol/client.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 import { ThumbnailCache } from './images.ts';
+import { OrderSync } from './orderSync.ts';
 import { Renderer } from './render/browser.ts';
 import { SnapshotStore } from './snapshots.ts';
 import { resumePolling } from './uploads.ts';
@@ -16,11 +17,14 @@ const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecre
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
 resumePolling({ config, db, api });
-const server = createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir) })
+const orderSync = new OrderSync({ db, api, tz: config.tz });
+orderSync.start();
+const server = createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir), orderSync })
   .listen(config.port, () => console.log(`listening on ${config.port}`));
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
   process.once(sig, () => {
+    orderSync.stop();
     server.close();
     server.closeAllConnections();
     renderer.close().finally(() => process.exit(0));

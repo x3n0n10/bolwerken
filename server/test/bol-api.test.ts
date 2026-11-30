@@ -124,3 +124,14 @@ test('getProcessStatus maps statuses', async () => {
     assert.equal(await api.getProcessStatus('P1'), want);
   }
 });
+
+test('listOrdersChangedOn sends status/fulfilment/day and pages', async () => {
+  const page = (n: number) => ({ orders: Array.from({ length: n }, (_, i) => ({ orderId: `O${n}-${i}`, orderPlacedDateTime: '2026-11-30T10:00:00+01:00' })) });
+  const { api, calls } = fake({ 'GET /retailer/orders': (init: Init) => init.query.page === '1' ? page(50) : page(3) });
+  const all = await api.listOrdersChangedOn('2026-11-30');
+  assert.equal(all.length, 53);
+  assert.deepEqual(all[0], { orderId: 'O50-0', placedAt: '2026-11-30T10:00:00+01:00' });
+  assert.deepEqual(calls[0]!.init!.query, { status: 'ALL', 'fulfilment-method': 'ALL', 'latest-change-date': '2026-11-30', page: '1' });
+  const empty = fake({ 'GET /retailer/orders': {} });
+  assert.deepEqual(await empty.api.listOrdersChangedOn('2026-11-30'), []);
+});

@@ -23,7 +23,7 @@ function setup() {
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', DATA_DIR: mkdtempSync(join(tmpdir(), 'data-')), INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')) });
   const assets = new AssetCache(db, config.dataDir);
-  const server = createApp({ config, db, api: {} as any, renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets }).listen(0);
+  const server = createApp({ config, db, api: {} as any, renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets, orderSync: { sync: async () => {} } }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const h = { 'sec-fetch-site': 'same-origin' };
   const json = (method: string, path: string, body: unknown) => fetch(base + path, { method, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
