@@ -431,10 +431,10 @@ test('manual shipping ignored when the snapshot has a bol shipping cost', ...);
 
 **Interfaces:**
 - Dockerfile: stage 1 `node:26-bookworm-slim` builds `web/dist`; stage 2 installs server prod deps; runtime `node:26-bookworm-slim` with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, `npx playwright-core install --with-deps chromium` (version matching the `playwright-core` dep), copies server `src` + `node_modules` + `web/dist`, `USER node`, `EXPOSE 3000`, `HEALTHCHECK` curl-free (`node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"`), `CMD ["node","src/index.ts"]`. Chromium launched with `--no-sandbox` only when running in the container (env `CHROMIUM_NO_SANDBOX=1` set in the image) — document why (non-root container without user namespaces).
-- Compose example: service `bolwerken`, image `ghcr.io/x3n0n10/bolwerken:latest`, volumes `./data:/data`, `./invoices:/invoices`, env from `.env`, `read_only: true` + `tmpfs: /tmp`, no `ports:`, joins external network `pangolin` (comment: the network your Pangolin/newt container is on).
+- Compose example: service `bolwerken`, image `ghcr.io/x3n0n10/bolwerken:latest`, volumes `./data:/data`, `./invoices:/invoices`, env from `.env`, `read_only: true` + `tmpfs: /tmp`, no `ports:`, joins external network `proxy` (comment: the network your reverse proxy is on).
 - ci.yml (PR + push to main): server `npm ci`, `npm run typecheck`, `npx playwright-core install --with-deps chromium`, `npm test`; web `npm ci`, `npm test`, `npm run build`; `docker build .` (no push).
 - release.yml (tag `v*`): build and push `ghcr.io/x3n0n10/bolwerken:{version}` and `:latest` with `GITHUB_TOKEN`.
-- README: what it does, env vars table (incl. READ_ONLY / BOL_DEMO), compose setup with Pangolin, volume ownership (uid 1000), backups (`/data` + `/invoices`), how to get bol API credentials (partner platform → API settings), development commands.
+- README: what it does, env vars table (incl. READ_ONLY / BOL_DEMO), compose setup behind a reverse proxy, volume ownership (uid 1000), backups (`/data` + `/invoices`), how to get bol API credentials (partner platform → API settings), development commands.
 
 - [ ] **Step 1:** `docker build -t bolwerken:dev .` — succeeds.
 - [ ] **Step 2:** `docker run --rm -e BOL_CLIENT_ID=x -e BOL_CLIENT_SECRET=y -e BOL_DEMO=true -e READ_ONLY=true -v $PWD/tmpdata:/data -v $PWD/tmpinv:/invoices bolwerken:dev` → healthcheck turns healthy; sample preview via `curl -X POST` with `Sec-Fetch-Site: same-origin` returns `%PDF-`.

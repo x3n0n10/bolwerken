@@ -11,10 +11,10 @@ services:
     volumes:
       - ./data:/data # chown 1000:1000
       - ./invoices:/invoices
-    # No ports: reach it through Pangolin only.
+    # No ports: reach it through the reverse proxy only.
     networks:
-      - pangolin
+      - proxy
 
 networks:
-  pangolin:
-    external: true # the network your Pangolin (newt) container is on
+  proxy:
+    external: true # the network your reverse proxy (or its connector) is on

@@ -9,7 +9,7 @@ stores it and uploads it back to bol.
 - Preview the PDF, confirm it, then download or print it and upload it to bol (status polled); `READ_ONLY` mode blocks every write
 - History of all invoices with their upload status
 - Settings: company details, invoice number format and the number of orders placed before the app's order history starts, logo, font, accent colour and texts
-- No login of its own: put it behind an authenticating proxy (Pangolin)
+- No login of its own: put it behind an authenticating reverse proxy
 
 ## Quick start
 
@@ -38,11 +38,11 @@ docker compose up -d
 
 Get API credentials in the bol partner platform: Settings → API.
 
-## Pangolin
+## Reverse proxy
 
-The example compose publishes no ports. Join the Docker network your Pangolin
-(newt) container is on (the example calls it `pangolin`; set `external: true`
-to match your name) and point the Pangolin resource at `http://bolwerken:3000`.
+The example compose publishes no ports. Join the Docker network your reverse
+proxy (or its connector container) is on (the example calls it `proxy`; set
+`external: true` to match your name) and point the proxy at `http://bolwerken:3000`.
 The proxy does the authentication.
 
 ## Volumes and backups

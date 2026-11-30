@@ -93,8 +93,8 @@ Issued invoices must be kept for 7 years, which is why PDFs are stored.
 
 - Single container. Persistent volumes: `/data` (SQLite + uploaded logo/fonts)
   and `/invoices` (PDFs). The user mounts these.
-- Reached only through Pangolin: the Pangolin client (newt) container shares a
-  Docker network with the app. The app publishes no host ports in the example
+- Reached only through an authenticating reverse proxy: the proxy (or its
+  connector container) shares a Docker network with the app. The app publishes no host ports in the example
   compose file.
 - The proxy does authentication. The app trusts it and has no login.
 
@@ -311,8 +311,8 @@ The user wants the new one to look significantly better than the current one.
 - bol client id/secret from env vars only. Never stored in the DB, never sent
   to the frontend, never logged. The HTTP client redacts the Authorization
   header in any log or error.
-- No host port published in the example compose; app joins the Pangolin
-  network.
+- No host port published in the example compose; app joins the reverse
+  proxy's network.
 - CSRF protection on all state-changing requests: reject unless
   `Sec-Fetch-Site` is `same-origin` (fall back to an `Origin` host match when
   the header is absent). Needed because the proxy's session cookie would
@@ -333,7 +333,7 @@ The user wants the new one to look significantly better than the current one.
 - Multi-stage Dockerfile, Playwright Chromium bundled. Image published to
   GHCR by a GitHub Actions workflow on tag.
 - Example `docker-compose.yml` with the two volumes, env vars, and an external
-  network for the Pangolin client.
+  network for the reverse proxy.
 - Env vars: `BOL_CLIENT_ID`, `BOL_CLIENT_SECRET`, `READ_ONLY` (default
   `false`; when `true` the bol client refuses every non-GET request, so no
   write endpoint (today: invoice upload) can ever be called; enforced in the
