@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { invoicePath, previewPath } from '../nav.ts';
 import { getOrder } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
@@ -27,7 +28,7 @@ export default function Order() {
       {existingInvoice && (
         <div className="note-warn">
           Voor deze bestelling bestaat al factuur{' '}
-          <Link className="font-medium text-tint underline" to={`/factuur/${encodeURIComponent(existingInvoice)}`}>{existingInvoice}</Link>.
+          <Link className="font-medium text-tint underline" to={invoicePath(existingInvoice)} viewTransition>{existingInvoice}</Link>.
         </div>
       )}
       {unshippedCount > 0 && (
@@ -78,7 +79,7 @@ export default function Order() {
       </p>
 
       {!existingInvoice && shipped.length > 0 && (
-        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`)}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => nav(previewPath(orderId, snapshotId), { viewTransition: true })}>
           Factuur maken
         </button>
       )}

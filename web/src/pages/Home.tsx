@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { orderPath } from '../nav.ts';
 import { getRequests } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
@@ -20,7 +21,7 @@ export default function Home() {
   const id = normalizeOrderId(value);
   return (
     <div className="space-y-8">
-      <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); if (id) nav(`/bestelling/${encodeURIComponent(id)}`); }}>
+      <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
         <label htmlFor="order" className="block font-medium">Bestelnummer</label>
         <div className="flex gap-2">
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
@@ -42,7 +43,7 @@ export default function Home() {
             const [label, cls] = STATUS[r.status] ?? [r.status, 'bg-muted/15 text-muted'];
             return (
             <li key={r.orderId}>
-              <Link to={`/bestelling/${encodeURIComponent(r.orderId)}`} className="card flex min-h-[44px] items-center justify-between gap-3">
+              <Link to={orderPath(r.orderId)} viewTransition className="card flex min-h-[44px] items-center justify-between gap-3">
                 <span className="font-medium">{r.orderId}</span>
                 <span className="text-right text-sm text-muted">
                   {r.invoiceNumber ? `Factuur ${r.invoiceNumber}` : r.requestedAt && formatDate(r.requestedAt, tz)}

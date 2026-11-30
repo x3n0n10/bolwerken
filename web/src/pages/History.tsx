@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { invoicePath } from '../nav.ts';
 import { getInvoices } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { uploadStatus } from '../uploadStatus.ts';
@@ -40,7 +41,7 @@ export default function History() {
               const [label, cls] = uploadStatus(r.uploadStatus);
               return (
                 <li key={r.id}>
-                  <Link to={`/factuur/${encodeURIComponent(r.invoice_number)}`}
+                  <Link to={invoicePath(r.invoice_number)} viewTransition
                     className={`card flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 sm:rounded-none sm:border-0 sm:border-b sm:px-4 sm:py-2 sm:shadow-none sm:hover:bg-tint/5 ${GRID}`}>
                     <span className="font-medium">{r.invoice_number}</span>
                     <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.date}</span>
