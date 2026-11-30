@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, confirm, errorText, preview } from '../api.ts';
 import PdfView from '../components/PdfView.tsx';
+import { Bol } from '../components/Bol.tsx';
 
 export default function Preview() {
   const { orderId = '' } = useParams();
@@ -42,7 +43,7 @@ export default function Preview() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Voorbeeld</h1>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
       <div className="flex gap-2">
         <button className="btn-secondary" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}`)}>Terug</button>
         <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Bevestigen</button>

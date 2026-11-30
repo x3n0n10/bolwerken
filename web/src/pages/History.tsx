@@ -5,6 +5,7 @@ import { useTz } from '../tz.ts';
 import { uploadStatus } from '../uploadStatus.ts';
 import { useLoad } from '../useLoad.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
+import { Bol } from '../components/Bol.tsx';
 
 // Mobile: stacked card. >=640px: the same list becomes one grid row per invoice (columns match the header).
 const GRID = 'sm:grid sm:grid-cols-[7rem_6rem_7rem_1fr_6rem_8rem] sm:items-center sm:gap-x-3';
@@ -26,7 +27,7 @@ export default function History() {
       <input type="search" aria-label="Zoeken" placeholder="Zoek op nummer, datum, bestelling, klant of bedrag" value={q} onChange={(e) => setQ(e.target.value)}
         className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3" />
       {loading && <p aria-live="polite" className="text-slate-600">Laden…</p>}
-      {error && <p role="alert" className="text-red-700">{error} <button className="underline" onClick={reload}>Opnieuw</button></p>}
+      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="underline" onClick={reload}>Opnieuw</button></p>}
       {data && !rows.length && <p className="text-slate-600">Nog geen facturen.</p>}
       {data && rows.length > 0 && !shown.length && <p className="text-slate-600">Geen facturen gevonden.</p>}
       {shown.length > 0 && (

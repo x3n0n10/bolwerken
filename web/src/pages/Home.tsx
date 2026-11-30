@@ -5,6 +5,7 @@ import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import { normalizeOrderId } from '../../../server/src/bol/api.ts';
+import { Bol } from '../components/Bol.tsx';
 
 const STATUS: Record<string, string> = { OPEN: 'Open', UPLOAD_ERROR: 'Uploadfout' };
 
@@ -33,8 +34,8 @@ export default function Home() {
           <h2 className="text-lg font-semibold">Open factuurverzoeken</h2>
           <button className="btn-secondary" onClick={() => load(true)} disabled={loading}>Vernieuwen</button>
         </div>
-        {loading && <p aria-live="polite" className="text-slate-600">bol is druk, even geduld…</p>}
-        {error && <p role="alert" className="text-red-700">{error} <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
+        {loading && <p aria-live="polite" className="text-slate-600"><Bol>bol is druk, even geduld…</Bol></p>}
+        {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="underline" onClick={() => load(false)}>Opnieuw</button></p>}
         {!loading && !error && list?.length === 0 && <p className="text-slate-600">Geen open verzoeken.</p>}
         <ul className="space-y-2">
           {list?.map((r) => (

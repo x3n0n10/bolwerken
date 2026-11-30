@@ -5,6 +5,7 @@ import { useLoad } from '../useLoad.ts';
 import { invoiceableItems, shipDates } from '../../../server/src/bol/api.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shownUnitPrice } from '../../../server/src/money.ts';
+import { Bol } from '../components/Bol.tsx';
 
 export default function Order() {
   const { orderId = '' } = useParams();
@@ -12,8 +13,8 @@ export default function Order() {
   const tz = useTz();
   const { data: view, error, reload } = useLoad((s) => getOrder(orderId, s), [orderId]);
 
-  if (error) return <p role="alert" className="text-red-700">{error} <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
-  if (!view) return <p className="text-slate-600">bol is druk, even geduld…</p>;
+  if (error) return <p role="alert" className="text-red-700"><Bol>{error}</Bol> <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
+  if (!view) return <p className="text-slate-600"><Bol>bol is druk, even geduld…</Bol></p>;
 
   const { order, existingInvoice, unshippedCount, snapshotId } = view;
   const c = order.customer;
@@ -31,7 +32,8 @@ export default function Order() {
       )}
       {unshippedCount > 0 && (
         <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-          {unshippedCount} {unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.
+          {shipped.length === 0 ? 'Er is nog niets verzonden; een factuur kan pas na verzending.'
+            : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`}
         </div>
       )}
 
@@ -75,7 +77,7 @@ export default function Order() {
         <span>{formatEuro(invoiceTotals(shipped).total)}</span>
       </p>
 
-      {!existingInvoice && (
+      {!existingInvoice && shipped.length > 0 && (
         <button className="btn-primary w-full sm:w-auto" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`)}>
           Factuur maken
         </button>

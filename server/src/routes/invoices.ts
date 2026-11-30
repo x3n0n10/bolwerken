@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { findInvoiceByNumber, listInvoices, listUploads } from '../db.ts';
+import { aggregate, findInvoiceByNumber, listInvoices, listUploads } from '../db.ts';
+import type { BolApi } from '../bol/api.ts';
 import { confirmInvoice, invoiceFileName, previewPdf, readInvoicePdf, type InvoiceDeps } from '../invoices.ts';
 
-export function invoicesRouter(deps: InvoiceDeps): Router {
+export function invoicesRouter(deps: InvoiceDeps & { api: Pick<BolApi, 'listInvoiceRequests'> }): Router {
   const { db } = deps;
   const r = Router();
 
@@ -17,10 +18,13 @@ export function invoicesRouter(deps: InvoiceDeps): Router {
   r.get('/invoices', (_req, res) => { res.json(listInvoices(db)); });
 
   // Numbers may contain '/', so clients send them URL-encoded.
-  r.get('/invoices/:number', (req, res) => {
+  r.get('/invoices/:number', async (req, res) => {
     const inv = findInvoiceByNumber(db, req.params.number);
     if (!inv) { res.status(404).json({ error: 'Factuur niet gevonden' }); return; }
-    res.json({ ...inv, uploads: listUploads(db, inv.id) });
+    // Upload is offered only for orders with an open bol invoice request; bol being unreachable must not hide the invoice.
+    const requests = await deps.api.listInvoiceRequests().catch(() => []);
+    const uploads = listUploads(db, inv.id);
+    res.json({ ...inv, uploads, uploadStatus: aggregate(uploads), requested: requests.some((x) => x.orderId === inv.order_number) });
   });
 
   r.get('/invoices/:number/pdf', async (req, res) => {

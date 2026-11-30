@@ -4,11 +4,12 @@ import { useLoad } from '../useLoad.ts';
 import { useTz } from '../tz.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
+import { Bol } from '../components/Bol.tsx';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
 const input = 'min-h-[44px] w-full rounded-lg border border-slate-300 px-3';
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
-  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-slate-600">{hint}</span>}</label>
+  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-slate-600"><Bol>{hint}</Bol></span>}</label>
 );
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="card space-y-3"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>
@@ -113,15 +114,15 @@ function Form({ view }: { view: SettingsView }) {
         <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
           <input className={input} placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
         </Field>
-        {coverageStart === null ? <p className="text-slate-600">De app haalt de bestellingen nog op bij bol.</p> : offsetYear !== null && (
+        {coverageStart === null ? <p className="text-slate-600"><Bol>De app haalt de bestellingen nog op bij bol.</Bol></p> : offsetYear !== null && (
           <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
             <input className={input} type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
           </Field>
         )}
-        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-red-700">{example.error}</span> : <strong>{example.formatted}</strong>}</p>
+        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-red-700"><Bol>{example.error}</Bol></span> : <strong>{example.formatted}</strong>}</p>
       </Section>
 
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}><Bol>{msg.text}</Bol></p>}
       <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-slate-200 bg-white p-3 sm:static sm:border-0 sm:p-0">
         <button type="button" className="btn-secondary" disabled={busy || tooManyLines} onClick={() => run(async () => setPdf(await samplePreview(body())))}>Voorbeeld bekijken</button>
         <button type="submit" className="btn-primary" disabled={busy}>Opslaan</button>

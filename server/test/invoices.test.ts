@@ -165,8 +165,9 @@ test('expired snapshot -> 410, invoices dir empty', async () => {
   t.close();
 });
 
-test('order with nothing shipped -> 422', async () => {
+test('order with nothing shipped -> 422 on preview and confirm', async () => {
   const t = setup(); const id = await t.load('1000003');
+  assert.equal((await t.post(`/api/snapshots/${id}/preview`, {})).status, 422);
   assert.equal((await t.post(`/api/snapshots/${id}/confirm`, {})).status, 422);
   assert.equal(listInvoices(t.db).length, 0);
   t.close();
@@ -213,6 +214,16 @@ test('requests: one row per order, earliest requestedAt kept', async () => {
   t.close();
 });
 
+test('requests: orders outside the 3-month index window are left out', async () => {
+  const t = setup();
+  const real = api.listInvoiceRequests;
+  api.listInvoiceRequests = async () => [...await real(), { orderId: '9999999', shipmentId: 'S9', status: 'OPEN', requestedAt: '2026-11-04T00:00:00Z' }];
+  try {
+    const reqs = await (await fetch(`${t.base}/api/requests`)).json();
+    assert.deepEqual(reqs.map((r: { orderId: string }) => r.orderId), ['1000001']);
+  } finally { api.listInvoiceRequests = real; t.close(); }
+});
+
 test('preview shows the same number and writes nothing', async () => {
   let html = '';
   const t = setup((real) => async (h) => { html = h; return real(h); }); const id = await t.load('1000001');
@@ -255,8 +266,23 @@ test('confirm creates one bol_uploads row (status none) per shipment', async () 
   const detail = await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json();
   assert.deepEqual(detail.uploads.map((u: { shipment_id: string; status: string }) => [u.shipment_id, u.status]), [['S1', 'none'], ['S2', 'none']]);
   assert.equal(listUploads(t.db, detail.id).length, 2);
+  assert.equal(detail.requested, true);
+  assert.equal(detail.uploadStatus, 'none');
   assert.equal((await (await fetch(`${t.base}/api/invoices`)).json())[0].uploadStatus, 'none');
   t.close();
+});
+
+test('invoice detail: requested is false without an open bol request, and when bol is unreachable', async () => {
+  const t = setup();
+  const { invoiceNumber } = await (await t.post(`/api/snapshots/${await t.load('1000002')}/confirm`, {})).json();
+  assert.equal((await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json()).requested, false);
+  const real = api.listInvoiceRequests;
+  api.listInvoiceRequests = async () => { throw new Error('down'); };
+  try {
+    const r = await fetch(`${t.base}/api/invoices/${invoiceNumber}`);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).requested, false);
+  } finally { api.listInvoiceRequests = real; t.close(); }
 });
 
 test('history row stores the items total and company as customer name', async () => {
