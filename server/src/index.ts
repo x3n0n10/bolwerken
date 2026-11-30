@@ -12,7 +12,7 @@ import { resumePolling } from './uploads.ts';
 process.umask(0o077); // db, -wal and -shm files get 0600
 const config = loadConfig(process.env);
 const db = openDb(`${config.dataDir}/bolwerken.db`);
-const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecret: config.bolClientSecret, demo: config.bolDemo, readOnly: config.readOnly }), config.tz);
+const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecret: config.bolClientSecret, demo: config.bolDemo, readOnly: config.readOnly, log: config.bolDebug ? console.log : undefined }), config.tz);
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
 resumePolling({ config, db, api });

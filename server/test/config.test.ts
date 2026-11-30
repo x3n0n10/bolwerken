@@ -6,8 +6,8 @@ const base = { BOL_CLIENT_ID: 'id', BOL_CLIENT_SECRET: 's' };
 
 test('loadConfig defaults', () => {
   const c = loadConfig(base);
-  assert.deepEqual([c.readOnly, c.bolDemo, c.tz, c.dataDir, c.invoicesDir, c.port],
-    [false, false, 'Europe/Amsterdam', '/data', '/invoices', 3000]);
+  assert.deepEqual([c.readOnly, c.bolDemo, c.bolDebug, c.tz, c.dataDir, c.invoicesDir, c.port],
+    [false, false, false, 'Europe/Amsterdam', '/data', '/invoices', 3000]);
 });
 test('invalid TZ throws, message names TZ', () => {
   assert.throws(() => loadConfig({ ...base, TZ: 'Mars/Olympus' }), /TZ/);

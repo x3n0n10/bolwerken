@@ -6,7 +6,7 @@ const SECRET = 's3cret-value';
 type Call = { url: string; init: RequestInit };
 type Reply = Response | Error;
 
-function setup(replies: Reply[], opts: { readOnly?: boolean; demo?: boolean } = {}) {
+function setup(replies: Reply[], opts: { readOnly?: boolean; demo?: boolean; log?: (l: string) => void } = {}) {
   const calls: Call[] = [];
   const sleeps: number[] = [];
   let apiReplies = [...replies];
@@ -24,6 +24,7 @@ function setup(replies: Reply[], opts: { readOnly?: boolean; demo?: boolean } = 
   }) as unknown as typeof globalThis.fetch;
   const client = new BolClient({
     clientId: 'id', clientSecret: SECRET, demo: opts.demo ?? false, readOnly: opts.readOnly ?? false,
+    log: opts.log,
     fetch, sleep: async (ms) => { sleeps.push(ms); },
   });
   return { client, calls, sleeps, api: () => calls.filter((c) => !c.url.includes('login.bol.com')) };
@@ -141,4 +142,14 @@ test('requestJson throws on empty body', async () => {
   const { client } = setup([new Response(null, { status: 202 }), ok()]);
   await assert.rejects(client.requestJson('POST', '/retailer/x'), (e: BolError) => e.status === 202 && /leeg/.test(e.message));
   assert.deepEqual(await client.requestJson('GET', '/retailer/x'), { a: 1 });
+});
+
+test('debug logs full demo URL with query, status and error body; never the token', async () => {
+  const lines: string[] = [];
+  const { client } = setup([ok(), Response.json({ title: 'Bad Request', violations: [{ name: 'state' }] }, { status: 400 })], { demo: true, log: (l) => lines.push(l) });
+  await client.request('GET', '/retailer/orders', { query: { page: '1' } });
+  await assert.rejects(client.request('GET', '/retailer/shipments/invoices/requests', { query: { state: 'OPEN' } }), BolError);
+  assert.equal(lines[0], 'bol GET https://api.bol.com/retailer-demo/orders?page=1 -> 200');
+  assert.match(lines[1]!, /^bol GET https:\/\/api\.bol\.com\/retailer-demo\/shipments\/invoices\/requests\?state=OPEN -> 400 .*"name":"state"/);
+  assert.ok(!lines.join().includes('tok1') && !lines.join().includes(SECRET));
 });

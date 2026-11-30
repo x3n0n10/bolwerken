@@ -3,6 +3,7 @@ export type Config = {
   bolClientSecret: string;
   readOnly: boolean;
   bolDemo: boolean;
+  bolDebug: boolean;
   tz: string;
   dataDir: string;
   invoicesDir: string;
@@ -35,6 +36,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     bolClientSecret: required(env, 'BOL_CLIENT_SECRET'),
     readOnly: flag(env, 'READ_ONLY'),
     bolDemo: flag(env, 'BOL_DEMO'),
+    bolDebug: flag(env, 'BOL_DEBUG'),
     tz,
     dataDir: env.DATA_DIR || '/data',
     invoicesDir: env.INVOICES_DIR || '/invoices',

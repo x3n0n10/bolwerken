@@ -16,6 +16,7 @@ export class BolNotFoundError extends BolError {
 
 type Opts = {
   clientId: string; clientSecret: string; demo: boolean; readOnly: boolean;
+  log?: (line: string) => void; // set = debug: log every request
   fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>;
 };
 type Token = { value: string; expires: number };
@@ -87,6 +88,8 @@ export class BolClient {
       if (init.contentType) headers['Content-Type'] = init.contentType;
       const res = await this.#send(`${url}${qs}`, { method: m, headers, body: init.body }, idempotent);
       const text = await res.text();
+      // Debug: full URL (no token) and, on errors, bol's problem body, which names rejected params.
+      this.#o.log?.(`bol ${m} ${url}${qs} -> ${res.status}${res.ok ? '' : ` ${text.slice(0, 2000)}`}`);
 
       if (res.status === 401 && !refreshed) {
         refreshed = true;
