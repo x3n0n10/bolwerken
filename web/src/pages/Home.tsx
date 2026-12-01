@@ -26,6 +26,7 @@ export default function Home() {
     <>
       <Hero>
         <h1 className="text-[32px] font-bold tracking-tight md:text-[40px]">Bolwerken</h1>
+        <h2 className="eyebrow text-white">Factuur genereren</h2>
         {hint && <p className="opacity-75">{hint}</p>}
         <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
           <label htmlFor="order" className="sr-only">Bestelnummer</label>

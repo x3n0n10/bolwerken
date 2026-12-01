@@ -33,7 +33,7 @@ const FILE = 'block max-w-full text-sm text-muted file:mr-3 file:min-h-[44px] fi
 type Text = (typeof TEXT_KEYS)[number];
 const COMPANY: [Text, string, boolean][] = [['companyName', 'Bedrijfsnaam', true], ['street', 'Straat en huisnummer', true], ['postalCode', 'Postcode', true],
   ['city', 'Plaats', true], ['kvk', 'KVK-nummer', true], ['btw', 'BTW-nummer', true], ['iban', 'IBAN', false], ['email', 'E-mail', false]];
-const TEXTS: [Text, string][] = [['headerText', 'Koptekst'], ['paymentLine', 'Betaalregel'], ['thankYouText', 'Bedankt-tekst'],
+const TEXTS: [Text, string][] = [['headerText', 'Tekst boven artikelen'], ['paymentLine', 'Betaalregel'], ['thankYouText', 'Bedankt-tekst'],
   ['closingText', 'Afsluiting'], ['signatureName', 'Ondertekening'], ['footerText', 'Voettekst']];
 
 function Form({ view }: { view: SettingsView }) {
@@ -91,7 +91,7 @@ function Form({ view }: { view: SettingsView }) {
             <input className="field" required={req} value={s[k]} onChange={(e) => set(k, e.target.value)} />
           </Field>
         ))}
-        <Field label="Extra regels" hint="Maximaal 6 regels, bijvoorbeeld telefoonnummer of website.">
+        <Field label="Extra regels onder bedrijfsgegevens" hint="Maximaal 6 regels, bijvoorbeeld telefoonnummer of website.">
           <textarea className="field rounded-card py-2" rows={3} value={s.extraLines.join('\n')} onChange={(e) => set('extraLines', e.target.value.split('\n'))} />
           {tooManyLines && <span role="alert" className="block text-sm text-err">Maximaal 6 regels.</span>}
         </Field>

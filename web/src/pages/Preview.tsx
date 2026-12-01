@@ -45,7 +45,7 @@ export default function Preview() {
     <div className="space-y-4">
       <h1 className="title">Voorbeeld</h1>
       {error && <p role="alert" className="text-err"><Bol>{error}</Bol></p>}
-      <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Bevestigen</button>
+      <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Voorbeeld is in orde, bevestigen</button>
       {pdf && <PdfView data={pdf} />}
       {!pdf && !error && <p role="status" className="text-muted">Voorbeeld maken…</p>}
     </div>
