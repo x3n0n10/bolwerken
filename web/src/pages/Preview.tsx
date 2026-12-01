@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { invoicePath, orderPath } from '../nav.ts';
 import { ApiError, confirm, errorText, preview } from '../api.ts';
 import PdfView from '../components/PdfView.tsx';
 import { Bol } from '../components/Bol.tsx';
@@ -31,25 +32,22 @@ export default function Preview() {
   if (expired) return (
     <div className="space-y-3">
       <p role="alert">Deze bestelling is verlopen. Laad de bestelling opnieuw.</p>
-      <button className="btn-primary" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}`)}>Bestelling opnieuw laden</button>
+      <button className="btn-primary" onClick={() => nav(orderPath(orderId), { viewTransition: true })}>Bestelling opnieuw laden</button>
     </div>
   );
 
   const confirmNow = async () => {
     setBusy(true);
-    try { nav(`/factuur/${encodeURIComponent((await confirm(snapshotId)).invoiceNumber)}`); }
+    try { nav(invoicePath((await confirm(snapshotId)).invoiceNumber), { viewTransition: true }); }
     catch (e) { fail(e); setBusy(false); }
   };
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Voorbeeld</h1>
-      {error && <p role="alert" className="text-red-700"><Bol>{error}</Bol></p>}
-      <div className="flex gap-2">
-        <button className="btn-secondary" onClick={() => nav(`/bestelling/${encodeURIComponent(orderId)}`)}>Terug</button>
-        <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Bevestigen</button>
-      </div>
+      <h1 className="title">Voorbeeld</h1>
+      {error && <p role="alert" className="text-err"><Bol>{error}</Bol></p>}
+      <button className="btn-primary" disabled={busy || !pdf} onClick={confirmNow}>Bevestigen</button>
       {pdf && <PdfView data={pdf} />}
-      {!pdf && !error && <p role="status" className="text-slate-600">Voorbeeld maken…</p>}
+      {!pdf && !error && <p role="status" className="text-muted">Voorbeeld maken…</p>}
     </div>
   );
 }
