@@ -5,11 +5,26 @@ import { useTz } from '../tz.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 import { Bol } from '../components/Bol.tsx';
+import { readTheme, saveTheme, syncThemeColor, THEMES } from '../appearance.ts';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
   <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-muted"><Bol>{hint}</Bol></span>}</label>
 );
+// Applies at once and is saved on this device only; not part of the invoice settings.
+function Appearance() {
+  const [theme, setTheme] = useState(readTheme);
+  return (
+    <Section title="Weergave">
+      <div role="group" aria-label="Weergave" className="flex rounded-full bg-bg p-1">
+        {THEMES.map(([t, label]) => (
+          <button key={t} type="button" aria-pressed={theme === t} onClick={() => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
+            className={`min-h-[44px] flex-1 rounded-full text-sm font-semibold ${theme === t ? 'bg-tint text-on-tint' : 'text-muted'}`}>{label}</button>
+        ))}
+      </div>
+    </Section>
+  );
+}
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section><h2 className="eyebrow mb-1 px-4">{title}</h2><div className="group space-y-3 p-4">{children}</div></section>
 );
@@ -67,6 +82,7 @@ function Form({ view }: { view: SettingsView }) {
   return (
     <form className="space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!tooManyLines) save(); }}>
       <h1 className="title">Instellingen</h1>
+      <Appearance />
       <p className="note-info">Wijzigingen gelden alleen voor nieuwe facturen. Bestaande facturen blijven ongewijzigd.</p>
 
       <Section title="Bedrijf">

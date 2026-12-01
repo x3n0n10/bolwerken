@@ -12,8 +12,9 @@
     --tabbar-shadow: 0 8px 30px rgb(0 0 0 / .14), inset 0 1px 0 var(--glass-hi);
     --card-shadow: 0 1px 2px rgb(10 15 60 / .06), 0 8px 24px -12px rgb(10 15 60 / .18);
   }
+  /* Dark: follows the device unless a choice is saved (data-theme, set by appearance.ts / theme.js). */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme=light]) {
       --bg: 11 12 20; --fg: 238 240 251; --muted: 154 158 184; --card: 23 25 39; --sep: 42 45 64;
       --tint: 135 150 255; --on-tint: 11 12 20; --ok: 74 222 128; --warn: 255 196 107; --err: 255 138 133;
       --bol: 135 150 255; --hero-1: 18 18 154; --hero-2: 5 5 46;
@@ -21,6 +22,14 @@
       --card-shadow: none;
     }
   }
+  :root[data-theme=dark] {
+    --bg: 11 12 20; --fg: 238 240 251; --muted: 154 158 184; --card: 23 25 39; --sep: 42 45 64;
+    --tint: 135 150 255; --on-tint: 11 12 20; --ok: 74 222 128; --warn: 255 196 107; --err: 255 138 133;
+    --bol: 135 150 255; --hero-1: 18 18 154; --hero-2: 5 5 46;
+    --glass-line: rgb(255 255 255 / .1); --glass-hi: rgb(255 255 255 / .08);
+    --card-shadow: none; color-scheme: dark;
+  }
+  :root[data-theme=light] { color-scheme: light; }
   html { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
   body { @apply bg-bg text-fg; -webkit-tap-highlight-color: transparent; }
 }

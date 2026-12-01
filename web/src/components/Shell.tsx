@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { syncThemeColor } from '../appearance.ts';
 import { metaFor, TABS, type Tab } from '../nav.ts';
 
 const icon = (d: ReactNode) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -48,10 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [overHero, setOverHero] = useState(true);
   const clear = hero && overHero;
 
-  useEffect(() => {
-    const [light, dark] = hero ? ['#0000c8', '#12129a'] : ['#f4f5fa', '#0b0c14'];
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = m.media.includes('dark') ? dark : light; });
-  }, [hero]);
+  useEffect(() => syncThemeColor(hero), [hero]);
 
   return (
     <OverHero.Provider value={setOverHero}>

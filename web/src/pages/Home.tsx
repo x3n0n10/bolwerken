@@ -30,7 +30,7 @@ export default function Home() {
         <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(id), { viewTransition: true }); }}>
           <label htmlFor="order" className="sr-only">Bestelnummer</label>
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
-            className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder="bijv. A2K8290LP8" />
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder="Bestelnummer" />
           <button className="min-h-[44px] rounded-full bg-white px-5 font-semibold text-hero-1 disabled:opacity-60" disabled={!id}>Open</button>
         </form>
       </Hero>
