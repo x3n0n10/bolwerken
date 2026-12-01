@@ -28,13 +28,13 @@ export default function Order() {
 
       {existingInvoice && (
         <div className="note-warn">
-          Voor deze bestelling bestaat al factuur{' '}
+          Voor deze bestelling bestaat al een factuur:{' '}
           <Link className="font-medium text-tint underline" to={invoicePath(existingInvoice)} viewTransition>{existingInvoice}</Link>.
         </div>
       )}
       {unshippedCount > 0 && (
         <div role="alert" className="note-warn">
-          {shipped.length === 0 ? 'Er is nog niets verzonden; een factuur kan pas na verzending.'
+          {shipped.length === 0 ? 'Er is nog niets verzonden; factuur aanmaken kan pas na verzending.'
             : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`}
         </div>
       )}
