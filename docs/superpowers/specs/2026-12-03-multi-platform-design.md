@@ -1,7 +1,7 @@
 # Multiple sales platforms (bol + WooCommerce) — design
 
 Date: 2026-12-03
-Status: draft
+Status: awaiting approval
 
 ## Intent
 
@@ -120,7 +120,9 @@ room for more platforms fit naturally, and most of it is moving existing code.
   take a platform, and each platform feeds it (order id, rank time). Coverage
   and offsets stay a bol concern, because only bol limits history to 90 days.
   Woo serves its full history, so its coverage simply starts at a year boundary
-  and it needs no offset. Validation of the per-platform formats extends the
+  and it needs no offset. Invoices the user made by hand before stay
+  outside the app: the W series counts orders as decided, from the start of
+  the year. Validation of the per-platform formats extends the
   existing `validateFormat` in `numbering.ts`.
 - **bol:** unchanged. Every order placed counts, ranked by placed time, within
   bol's 90-day window and the "orders before coverage" offset.
@@ -133,6 +135,15 @@ room for more platforms fit naturally, and most of it is moving existing code.
 - Before a number is assigned the Woo index is synced, as bol is today, so an
   order paid just before another is indexed before the later one gets a number.
 
+### Woo order numbers
+
+- The user types the order number shown in Woo admin (`#1234`); a leading `#`
+  and spaces are ignored. The shop shows Woo's own order ids, so the order is
+  fetched by that number. As a guard, the fetched order's `number` must equal
+  what was typed; if a numbering plugin is ever added and they differ, the
+  lookup refuses instead of invoicing the wrong order. This number is stored,
+  indexed and shown on the invoice.
+
 ### Woo invoice contents
 
 - Items: Woo line items. Price per line including VAT is the line total plus its
@@ -140,8 +151,14 @@ room for more platforms fit naturally, and most of it is moving existing code.
   cancelled items are.
 - Shipping: one extra line ("Verzendkosten") with shipping total plus shipping
   tax; hidden when it is €0.
-- VAT: 21% on everything, computed by the existing total-first maths over items
-  and shipping. The invoice total equals what the customer paid.
+- Refunds not tied to items (an amount only, or shipping) show as one negative
+  line ("Terugbetaling"), so the invoice total still equals what the customer
+  paid after refunds.
+- VAT: 21% on everything, computed by the existing total-first maths over all
+  invoice lines.
+- Shipping is the only order-level charge the shop uses. An order with other
+  charges (Woo fee lines) or coupons is refused with a clear message instead of
+  producing an invoice whose total does not match.
 - Invoiceable: any paid order with at least one non-refunded item. Woo has no
   item-level shipping, so unlike bol an unshipped order can be invoiced.
 
@@ -177,7 +194,7 @@ room for more platforms fit naturally, and most of it is moving existing code.
   (`invoices.order_number` becomes unique per platform, `order_index` keyed by
   platform + order id), mark existing rows `bol`, move bol's `meta` keys under
   the platform. Back the database up before migrating.
-- Woo sync mechanics and its order number validation. Direction: an hourly
+- Woo sync mechanics. Direction: an hourly
   timer like `OrderSync`, plus the pre-numbering sync, both as one paged query
   with a `modified_after` watermark (not bol's per-day loop; Woo has no 90-day
   limit). Platform syncs run side by side and never block startup.
