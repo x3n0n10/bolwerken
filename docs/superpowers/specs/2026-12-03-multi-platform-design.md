@@ -168,6 +168,11 @@ room for more platforms fit naturally, and most of it is moving existing code.
   built from the platform list and hidden when only one platform is enabled. The
   selected platform's colour drives the accent and is remembered on the device.
   Beyond about four platforms it becomes a dropdown (not built now).
+- The switch matches the app's existing style: it is the same pill-shaped
+  segmented control as the Weergave (light/dark/system) choice in Settings
+  (`Settings.tsx`, `Appearance`). That control moves to a shared component used
+  by both, with the selected pill's fill colour as a parameter: Settings passes
+  the tint, the platform switch passes the platform's colour.
 
   ```
   ┌──────────────────────────────┐
