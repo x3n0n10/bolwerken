@@ -58,6 +58,16 @@ test('a unit refunded below its value becomes a positive correction', async () =
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 1495);
 });
 
+test('a refunded unit of an uneven line keeps the invoice at what was paid', async () => {
+  const line = { ...fx('woo-order').line_items[0], quantity: 2, total: '8.27', total_tax: '1.74' }; // 10.01 for 2 units
+  const order = { ...fx('woo-order'), line_items: [line], total: '14.96', refunds: [{ id: 901, total: '-5.00' }] };
+  const refund = { ...fx('woo-refunds')[1], amount: '5.00',
+    line_items: [{ ...fx('woo-refunds')[1].line_items[0], meta_data: [{ id: 1, key: '_refunded_item_id', value: '101' }] }] };
+  const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
+  const o = await api.getOrder('1234');
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 1496 - 500);
+});
+
 test('refunds are not fetched when there are none', async () => {
   const { api, calls } = fake({ '/orders/1234': fx('woo-order') });
   await api.getOrder('1234');

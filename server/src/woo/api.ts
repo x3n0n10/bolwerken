@@ -70,7 +70,7 @@ export class WooApi {
         unitPrice: Math.round(totalPrice / l.quantity), totalPrice, quantity: l.quantity,
         quantityShipped: l.quantity - gone, quantityCancelled: gone };
       if (shipDate) item.shipDate = shipDate;
-      removedItemValue += shippedLineTotal({ ...item, quantityShipped: gone });
+      removedItemValue += totalPrice - shippedLineTotal(item); // the line's remainder, so invoiced + removed = paid for the line
       return item;
     });
 

@@ -16,10 +16,10 @@ export function formatDate(isoOrDate: string | Date, tz: string): string {
 
 const ymdFmts = new Map<string, Intl.DateTimeFormat>();
 
-// YYYY-MM-DD calendar date of an instant in the given timezone.
 // Non-empty parts joined by spaces (names, street lines).
 export const joinWords = (...p: (string | undefined)[]): string => p.filter(Boolean).join(' ');
 
+// YYYY-MM-DD calendar date of an instant in the given timezone.
 export function localDate(iso: string, tz: string): string {
   let f = ymdFmts.get(tz);
   if (!f) ymdFmts.set(tz, (f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })));
