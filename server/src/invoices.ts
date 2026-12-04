@@ -4,8 +4,7 @@ import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/prom
 import { join } from 'node:path';
 import type { Services } from './app.ts';
 import type { AssetCache } from './assets.ts';
-import { invoiceableItems } from './orders.ts';
-import type { Snapshot } from './orders.ts';
+import { invoiceableItems, type PlatformId, type Snapshot } from './orders.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals } from './money.ts';
@@ -17,7 +16,10 @@ import { renderInvoiceHtml } from './render/template.ts';
 export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'platforms'>;
 
 export class SnapshotExpiredError extends Error {}
-export class NothingToInvoiceError extends Error {}
+export class NothingToInvoiceError extends Error {
+  platform: PlatformId;
+  constructor(platform: PlatformId) { super(); this.platform = platform; }
+}
 export class SettingsIncompleteError extends Error {}
 export class InvoiceNotFoundError extends Error {}
 export class NoShipmentsError extends Error {}
@@ -65,7 +67,7 @@ async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: strin
 
 export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
   const snap = snapshotOrThrow(deps, snapshotId);
-  if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError();
+  if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(deps.db);
   return renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat), now, true);
 }
@@ -87,7 +89,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const items = invoiceableItems(snap);
   const existing = findInvoiceByOrder(db, snap.platform, snap.orderId);
   if (existing) throw new AlreadyInvoicedError(existing.invoice_number);
-  if (items.length === 0) throw new NothingToInvoiceError();
+  if (items.length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(db);
   if (![settings.companyName, settings.street, settings.postalCode, settings.city, settings.kvk, settings.btw].every((v) => v.trim()))
     throw new SettingsIncompleteError();

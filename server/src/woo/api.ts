@@ -10,7 +10,7 @@ type Address = { first_name?: string; last_name?: string; company?: string; addr
   postcode?: string; city?: string; country?: string };
 type RawLine = { id: number; name: string; quantity: number; sku?: string; global_unique_id?: string; total: string; total_tax: string;
   product_id?: number; variation_id?: number; image?: { src?: string } };
-type RawOrder = { id: number; number: string; status: string; date_created_gmt: string; date_paid_gmt: string | null;
+type RawOrder = { id: number; number: string; status: string; total: string; date_created_gmt: string; date_paid_gmt: string | null;
   date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
   fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
 type RawRefund = { line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
@@ -75,6 +75,10 @@ export class WooApi {
 
     const charges: OrderData['charges'] = [];
     const shipping = cents(o.shipping_total, o.shipping_tax);
+    // Woo stores every line rounded to cents, so its total is their exact sum; a mismatch means parts we do not map
+    if (cents(o.total) !== items.reduce((s, i) => s + i.totalPrice, shipping)) {
+      throw new WooError(422, 'Het totaal van deze bestelling klopt niet met de regels; bolwerken kan deze bestelling nog niet factureren');
+    }
     if (shipping > 0) charges.push({ label: 'Verzendkosten', amount: shipping });
     // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
     // become a negative line, units refunded for less than their value a positive correction.

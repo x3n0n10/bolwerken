@@ -11,6 +11,7 @@ import { loadConfig } from '../src/config.ts';
 import { DEFAULTS, getSettings, openDb, saveSettings } from '../src/db.ts';
 import { localDate } from '../src/format.ts';
 import { numberingState } from '../src/orderIndex.ts';
+import { BOL_LABELS } from '../src/bol/platform.ts';
 import { markSynced } from '../src/bol/sync.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
@@ -21,11 +22,11 @@ after(() => renderer.close());
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
-function setup(platforms: Platforms = { bol: {} as Platform, woo: {} as Platform }) {
+function setup(platforms: Platforms = { bol: { labels: BOL_LABELS } as Platform, woo: {} as Platform }, r: Renderer = renderer) {
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', DATA_DIR: mkdtempSync(join(tmpdir(), 'data-')), INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')) });
   const assets = new AssetCache(db, config.dataDir);
-  const server = createApp({ config, db, renderer, platforms, snapshots: new SnapshotStore(), assets }).listen(0);
+  const server = createApp({ config, db, renderer: r, platforms, snapshots: new SnapshotStore(), assets }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const h = { 'sec-fetch-site': 'same-origin' };
   const json = (method: string, path: string, body: unknown) => fetch(base + path, { method, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -189,6 +190,18 @@ test('font: ttf by magic bytes stored, sets font custom; junk -> 400; 3 MB -> 41
   assert.equal((await t.raw('/api/settings/font', 'application/octet-stream', Buffer.concat([ttf, Buffer.alloc(3 * 1024 * 1024)]))).status, 413);
   assert.equal((await t.json('PUT', '/api/settings', { font: 'custom' })).status, 200);
   t.close();
+});
+
+test('sample-preview of a woo-only setup uses the Woo labels, payment line and number format', async () => {
+  let html = '';
+  const stub = { renderPdf: async (h: string) => { html = h; return Buffer.from('%PDF-'); } } as unknown as Renderer;
+  const t = setup({ woo: { labels: { order: 'Bestelnummer webshop', code: 'Artikelcode' } } as Platform }, stub);
+  try {
+    assert.equal((await t.json('POST', '/api/settings/sample-preview', {})).status, 200);
+    const year = localDate(new Date().toISOString(), t.config.tz).slice(0, 4);
+    for (const s of ['Bestelnummer webshop', 'Artikelcode', 'Betaald via de webshop', `W${year}-0100`]) assert.ok(html.includes(s), s);
+    for (const s of ['Bestelnummer bol', 'EAN', 'bol.com']) assert.ok(!html.includes(s), s);
+  } finally { t.close(); }
 });
 
 test('sample-preview returns a PDF; invalid -> 400; nothing saved', async () => {

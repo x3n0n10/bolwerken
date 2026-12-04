@@ -34,8 +34,14 @@ export class WooClient {
       { idempotent: true, sleep: this.#sleep, onUnreachable: () => new WooError(502, 'De webshop is niet bereikbaar') });
     this.#log?.(`woo GET ${url} -> ${res.status}`);
     if (res.status === 401 || res.status === 403) throw new WooError(502, 'De webshop weigert de API-sleutels');
-    if (res.status === 404) throw new WooError(404, 'Bestelling niet gevonden in de webshop');
-    const json = res.ok ? await res.json().catch(() => undefined) as T | undefined : undefined;
+    const body: unknown = await res.json().catch(() => undefined);
+    if (res.status === 404) {
+      // a wrong WOO_URL 404s too (rest_no_route or an HTML page); only Woo's *_invalid_id means the order is missing
+      const code = (body as { code?: unknown } | undefined)?.code;
+      if (typeof code === 'string' && /^woocommerce_rest_\w+_invalid_id$/.test(code)) throw new WooError(404, 'Bestelling niet gevonden in de webshop');
+      throw new WooError(502, 'De webshop-API is niet gevonden; controleer WOO_URL');
+    }
+    const json = res.ok ? body as T | undefined : undefined;
     // a non-JSON 200 (e.g. a maintenance page) counts as a failure too
     if (json === undefined) throw new WooError(502, `De webshop gaf een fout (${res.status})`);
     return { json, totalPages: Number(res.headers.get('X-WP-TotalPages')) || 1 };

@@ -25,7 +25,7 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof IndexNotReadyError) return send(503, 'De bestellingen worden nog opgehaald, probeer het zo opnieuw');
   if (e instanceof OrderTooOldError) return send(409, 'Deze bestelling is van vóór de periode die de app kent; het nummer kan niet bepaald worden');
   if (e instanceof OffsetMissingError) return send(409, `Vul bij Instellingen in hoeveel bestellingen er in ${e.year} waren vóór de app begon te tellen`);
-  if (e instanceof NothingToInvoiceError) return send(422, 'Er is nog niets verzonden om te factureren');
+  if (e instanceof NothingToInvoiceError) return send(422, e.platform === 'woo' ? 'Er valt niets te factureren: alles is terugbetaald' : 'Er is nog niets verzonden om te factureren');
   if (e instanceof SettingsIncompleteError) return send(422, 'Vul eerst je bedrijfsgegevens in (naam, adres, KVK, BTW) bij Instellingen');
   if (e?.type === 'entity.too.large') return send(413, 'Het bestand of verzoek is te groot');
   if (e?.type === 'entity.parse.failed') return send(400, 'Ongeldig verzoek');

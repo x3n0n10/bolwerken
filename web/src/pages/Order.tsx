@@ -24,6 +24,13 @@ export default function Order() {
   const shipped = invoiceableItems(order);
   const dates = shipDates(shipped);
   const total = formatEuro(invoiceTotals(shipped, order.charges).total);
+  // Woo lines are invoiceable once paid; only refunds take units off
+  const woo = platform === 'woo';
+  const [gone, done] = woo ? ['terugbetaald', 'gefactureerd'] : ['geannuleerd', 'verzonden'];
+  const warning = woo ? (shipped.length === 0 ? 'Alle artikelen zijn terugbetaald; er valt niets te factureren.' : null)
+    : unshippedCount === 0 ? null
+    : shipped.length === 0 ? 'Er is nog niets verzonden; factuur aanmaken kan pas na verzending.'
+    : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`;
   return (
     <div className="space-y-5">
       <h1 className="title tabular-nums">Bestelling {order.orderId}</h1>
@@ -34,12 +41,7 @@ export default function Order() {
           <Link className="font-medium text-tint underline" to={invoicePath(existingInvoice)} viewTransition>{existingInvoice}</Link>.
         </div>
       )}
-      {unshippedCount > 0 && (
-        <div role="alert" className="note-warn">
-          {shipped.length === 0 ? 'Er is nog niets verzonden; factuur aanmaken kan pas na verzending.'
-            : `${unshippedCount} ${unshippedCount === 1 ? 'artikel' : 'artikelen'} nog niet verzonden; die komen niet op de factuur.`}
-        </div>
-      )}
+      {warning && <div role="alert" className="note-warn">{warning}</div>}
 
       <div className="space-y-5 md:grid md:grid-cols-[1.5fr_1fr] md:items-start md:gap-6 md:space-y-0">
         <div className="group">
@@ -63,7 +65,7 @@ export default function Order() {
                   <div className="text-sm text-muted">{labels.code} {i.code}</div>
                   <div className="text-sm text-muted">
                     {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
-                    {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
+                    {cancelled ? ` · ${gone}` : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} ${gone}`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} ${done}`}</>}
                   </div>
                 </div>
               </div>
@@ -84,7 +86,7 @@ export default function Order() {
             {dates.length > 0 && <><dt className="text-muted">Verzonden</dt><dd>{dates.map((d) => formatDate(d, tz)).join(', ')}</dd></>}
           </dl>
           <p className="flex justify-between font-semibold">
-            <span>Totaal (verzonden artikelen)</span>
+            <span>Totaal</span>
             <span className="tabular-nums">{total}</span>
           </p>
           {!existingInvoice && shipped.length > 0 && (

@@ -4,6 +4,8 @@ import { WooApi, normalizeWooOrderId } from '../src/woo/api.ts';
 import { WooClient, WooError } from '../src/woo/client.ts';
 import { invoiceableItems } from '../src/orders.ts';
 import { invoiceTotals } from '../src/money.ts';
+import { apiErrorHandler } from '../src/http/errors.ts';
+import { NothingToInvoiceError } from '../src/invoices.ts';
 import { fx } from './fixtures.ts';
 
 type Page = (query: Record<string, string>) => { json: unknown; totalPages: number };
@@ -71,6 +73,36 @@ test('a refunded unit of an uneven line keeps the invoice at what was paid', asy
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 1496 - 500);
 });
 
+test('a shipping-only refund becomes a refund line equal to the shipping', async () => {
+  const order = { ...fx('woo-order'), refunds: [{ id: 903, total: '-4.95' }] };
+  const refund = { ...fx('woo-refunds')[0], amount: '4.95', shipping_lines: [{ id: 1, total: '-4.09', total_tax: '-0.86' }] };
+  const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
+  const o = await api.getOrder('1234');
+  assert.equal(o.items[0].quantityShipped, 3);
+  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Terugbetaling', amount: -495 }]);
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980 - 495);
+});
+
+test('a fully refunded order has nothing to invoice and is refused in Woo words', async () => {
+  const order = { ...fx('woo-order'), status: 'refunded', refunds: [{ id: 904, total: '-79.80' }] };
+  const refund = { ...fx('woo-refunds')[1], amount: '79.80',
+    line_items: [{ ...fx('woo-refunds')[1].line_items[0], quantity: -3, meta_data: [{ id: 1, key: '_refunded_item_id', value: '101' }] }] };
+  const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
+  const o = await api.getOrder('1234');
+  assert.deepEqual(invoiceableItems(o), []);
+  const out: [number, unknown][] = [];
+  const res = { status: (c: number) => ({ json: (b: unknown) => out.push([c, b]) }) } as any;
+  apiErrorHandler(new NothingToInvoiceError(o.platform), {} as any, res, () => {});
+  apiErrorHandler(new NothingToInvoiceError('bol'), {} as any, res, () => {});
+  assert.deepEqual(out, [[422, { error: 'Er valt niets te factureren: alles is terugbetaald' }], [422, { error: 'Er is nog niets verzonden om te factureren' }]]);
+});
+
+test('an order whose total does not match its lines is refused', async () => {
+  const { api } = fake({ '/orders/1234': { ...fx('woo-order'), total: '79.81' } });
+  await assert.rejects(api.getOrder('1234'), (e: unknown) => e instanceof WooError && e.status === 422
+    && e.message === 'Het totaal van deze bestelling klopt niet met de regels; bolwerken kan deze bestelling nog niet factureren');
+});
+
 test('refunds are not fetched when there are none', async () => {
   const { api, calls } = fake({ '/orders/1234': fx('woo-order') });
   await api.getOrder('1234');
@@ -84,6 +116,9 @@ test('order number input', () => {
   assert.equal(normalizeWooOrderId('##1'), null);
   assert.equal(normalizeWooOrderId(''), null);
   assert.equal(normalizeWooOrderId('12345678901'), null);
+  assert.equal(normalizeWooOrderId('#0123'), '123');
+  assert.equal(normalizeWooOrderId('0'), null);
+  assert.equal(normalizeWooOrderId('000'), null);
 });
 
 test('unpaid, fee and mismatched orders are refused', async () => {
@@ -120,7 +155,9 @@ test('client errors are Dutch', async () => {
   };
   await fails(() => new Response('{}', { status: 401 }), 502, 'De webshop weigert de API-sleutels');
   await fails(() => new Response('{}', { status: 403 }), 502, 'De webshop weigert de API-sleutels');
-  await fails(() => new Response('{}', { status: 404 }), 404, 'Bestelling niet gevonden in de webshop');
+  await fails(() => Response.json({ code: 'woocommerce_rest_shop_order_invalid_id' }, { status: 404 }), 404, 'Bestelling niet gevonden in de webshop');
+  await fails(() => Response.json({ code: 'rest_no_route' }, { status: 404 }), 502, 'De webshop-API is niet gevonden; controleer WOO_URL');
+  await fails(() => new Response('<html>Not found</html>', { status: 404 }), 502, 'De webshop-API is niet gevonden; controleer WOO_URL');
   await fails(() => new Response('{}', { status: 500 }), 502, 'De webshop gaf een fout (500)');
   await fails(() => { throw new TypeError('fetch failed'); }, 502, 'De webshop is niet bereikbaar');
 });

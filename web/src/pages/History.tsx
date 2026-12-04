@@ -51,7 +51,7 @@ export default function History() {
                   <Link to={invoicePath(r.invoice_number)} viewTransition
                     className={`row flex-wrap justify-between gap-x-3 py-3 sm:py-2 sm:hover:bg-sep/40 ${GRID}`}>
                     <span className="flex items-center gap-2">
-                      <span className={`chip ${r.p.badge}`} aria-label={r.p.label}>{r.p.letter}</span>
+                      <span className={`chip ${r.p.badge}`} role="img" aria-label={r.p.label}>{r.p.letter}</span>
                       <span className="font-medium">{r.invoice_number}</span>
                     </span>
                     <span className="text-sm text-muted sm:text-base sm:text-inherit">{r.date}</span>

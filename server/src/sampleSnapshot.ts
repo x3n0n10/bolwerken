@@ -1,8 +1,8 @@
-import type { Snapshot } from './orders.ts';
+import type { PlatformId, Snapshot } from './orders.ts';
 
 // Invented data for the settings preview; never real orders.
-export const sampleSnapshot = (): Snapshot => ({
-  id: 'sample', createdAt: 0, orderId: '1000000001', platform: 'bol', rankedAt: '2026-11-01T10:00:00+01:00', orderDate: '2026-11-01T10:00:00+01:00',
+export const sampleSnapshot = (platform: PlatformId): Snapshot => ({
+  id: 'sample', createdAt: 0, orderId: '1000000001', platform, rankedAt: '2026-11-01T10:00:00+01:00', orderDate: '2026-11-01T10:00:00+01:00',
   customer: { company: 'Voorbeeld BV', vatNumber: 'NL000000000B01', name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Voorbeeldstad', countryCode: 'NL' },
   items: [
     { orderItemId: 'S1', code: '8710000000011', title: 'Voorbeeldproduct met een vrij lange naam', unitPrice: 2495, totalPrice: 4990, quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-11-03' },
