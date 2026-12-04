@@ -14,7 +14,7 @@ const settings: Settings = {
   signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', numberFormat: '{YYYY}-{NUMBER:4}',
 };
 const snap: Snapshot = {
-  id: 's1', createdAt: 0, orderId: 'A000TEST', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'],
+  id: 's1', createdAt: 0, orderId: 'A000TEST', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], charges: [],
   customer: { name: 'Jan Jansen', street: 'Klantlaan 2', postalCode: '5678 CD', city: "'s-Hertogenbosch", countryCode: 'NL' },
   items: [
     { orderItemId: '1', code: '1111111111111', title: 'Widget Müller', unitPrice: 1000, totalPrice: 3000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
@@ -22,11 +22,11 @@ const snap: Snapshot = {
   ],
   thumbnails: {},
 };
-const render = (o: { snapshot?: Partial<Snapshot>; settings?: Partial<Settings>; preview?: boolean } = {}) =>
+const render = (o: { snapshot?: Partial<Snapshot>; settings?: Partial<Settings>; preview?: boolean; labels?: { order: string; code: string } } = {}) =>
   renderInvoiceHtml({
     snapshot: { ...snap, ...o.snapshot }, settings: { ...settings, ...o.settings }, fontCss: '', logoDataUri: null,
     invoiceNumber: '2026-0001', invoiceDate: new Date('2026-11-05T12:00:00Z'), tz: 'Europe/Amsterdam',
-    preview: o.preview ?? false,
+    preview: o.preview ?? false, labels: o.labels ?? { order: 'Bestelnummer bol', code: 'EAN' },
   });
 
 test('escapes customer text', () => {
@@ -89,4 +89,17 @@ test('discounted item: paid unit price, line total from totalPrice, incl. kortin
 test('customer reference shown in meta only when bol gives one', () => {
   assert.match(render({ snapshot: { customer: { ...snap.customer, orderReference: 'PO-<1>' } } }), /<dt>Uw referentie<\/dt><dd>PO-&lt;1&gt;<\/dd>/);
   assert.ok(!render().includes('Uw referentie'));
+});
+
+test('charge rows follow the items', () => {
+  const h = render({ snapshot: { charges: [{ label: 'Verzendkosten', amount: 495 }] } });
+  const rows = h.split('<tr>');
+  const last = rows.findIndex((r) => r.includes('Widget'));
+  const charge = rows.findIndex((r) => r.includes('Verzendkosten') && r.includes(formatEuro(495)));
+  assert.ok(last >= 0 && charge > last);
+  assert.ok(h.includes(`<td class="n">${formatEuro(2000 + 495)}</td>`));
+});
+test('labels come from the platform', () => {
+  const h = render({ labels: { order: 'Bestelnummer webshop', code: 'Artikelcode' } });
+  assert.ok(h.includes('Bestelnummer webshop') && h.includes('Artikelcode') && !h.includes('Bestelnummer bol'));
 });

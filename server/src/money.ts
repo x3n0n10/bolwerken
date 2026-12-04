@@ -28,5 +28,6 @@ export function shownUnitPrice(i: Item): Cents {
 export const DISCOUNT_LABEL = 'incl. korting';
 
 // Totals of what gets invoiced; the stored total and the template both use this.
-export const invoiceTotals = (items: Item[]) =>
-  computeTotals(items.map((i) => ({ quantity: 1, unitPrice: shippedLineTotal(i) })));
+// `charges` are order-level lines incl. VAT (shipping, fees; negative = refund).
+export const invoiceTotals = (items: Item[], charges: { amount: Cents }[] = []) =>
+  computeTotals([...items.map((i) => shippedLineTotal(i)), ...charges.map((c) => c.amount)].map((unitPrice) => ({ quantity: 1, unitPrice })));

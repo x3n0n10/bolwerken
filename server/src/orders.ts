@@ -9,7 +9,8 @@ export interface OrderItem { orderItemId: string; code: string; title: string; u
   quantity: number; quantityShipped: number; quantityCancelled: number; shipDate?: string /* YYYY-MM-DD */ }
 export interface OrderData { orderId: string; platform: PlatformId; orderDate: string;
   rankedAt: string /* ISO; the numbering rank time (bol: placed time) */; customer: Customer;
-  items: OrderItem[]; shipmentIds: string[] }
+  items: OrderItem[];
+  charges: { label: string; amount: Cents /* incl. VAT; negative = refund */ }[]; shipmentIds: string[] }
 export interface Snapshot extends OrderData { id: string; createdAt: number;
   thumbnails: Record<string /* orderItemId */, string /* data URI */> }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SnapshotStore } from '../src/snapshots.ts';
 import type { OrderData } from '../src/orders.ts';
 
-const order: OrderData = { orderId: 'A1', platform: 'bol', rankedAt: '2026-01-01', orderDate: '2026-01-01', items: [], shipmentIds: [],
+const order: OrderData = { orderId: 'A1', platform: 'bol', charges: [], rankedAt: '2026-01-01', orderDate: '2026-01-01', items: [], shipmentIds: [],
   customer: { name: 'Jan', street: 'Straat 1', postalCode: '1000AA', city: 'Stad', countryCode: 'NL' } };
 
 test('snapshot expires after TTL and ids are unique uuids', () => {

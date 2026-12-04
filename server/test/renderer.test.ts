@@ -94,12 +94,12 @@ test('fontFaceCss: bundled, custom, fallback', () => {
 test('closing block splits instead of moving to page 2 whole', async () => {
   const settings: Settings = { ...DEFAULTS, companyName: 'Voorbeeld BV', signatureName: 'J. Voorbeeld', footerText: 'Voettekst' };
   const invoice = (n: number) => renderInvoiceHtml({
-    snapshot: { id: 's', createdAt: 0, orderId: 'A1', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], thumbnails: {},
+    snapshot: { id: 's', createdAt: 0, orderId: 'A1', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], charges: [], thumbnails: {},
       customer: { name: 'Jan', street: 'Laan 2', postalCode: '1234 AB', city: 'Stad', countryCode: 'NL' },
       items: Array.from({ length: n }, (_, k) => ({ orderItemId: String(k), code: '1111111111111', title: `Artikel ${k}`,
         unitPrice: 1000, totalPrice: 1000, quantity: 1, quantityShipped: 1, quantityCancelled: 0, shipDate: '2026-11-03' })) } as Snapshot,
     settings, fontCss: font('inter'), logoDataUri: null, invoiceNumber: '2026-0001', invoiceDate: new Date('2026-11-05T12:00:00Z'),
-    tz: 'Europe/Amsterdam', preview: false,
+    tz: 'Europe/Amsterdam', preview: false, labels: { order: 'Bestelnummer bol', code: 'EAN' },
   });
   // first item count where the invoice no longer fits one page: the closing block no longer fits whole under the totals
   let ps: string[] = [];

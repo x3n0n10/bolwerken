@@ -22,11 +22,11 @@ after(() => renderer.close());
 const item = (id: string, shipped: number) => ({ orderItemId: id, code: '8712345678901', title: 'Voorbeeldproduct', unitPrice: 1299, totalPrice: 1299,
   quantity: 1, quantityShipped: shipped, quantityCancelled: 0, shipDate: '2026-11-04' });
 const orders: Record<string, OrderData> = {
-  '1000001': { orderId: '1000001', platform: 'bol', rankedAt: '2026-11-01T10:00:00+01:00', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000001': { orderId: '1000001', platform: 'bol', charges: [], rankedAt: '2026-11-01T10:00:00+01:00', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI1', 1)], shipmentIds: ['S1', 'S2'] },
-  '1000002': { orderId: '1000002', platform: 'bol', rankedAt: '2026-11-02T10:00:00+01:00', orderDate: '2026-11-02T10:00:00+01:00', customer: { name: 'Piet Pietersen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 2', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000002': { orderId: '1000002', platform: 'bol', charges: [], rankedAt: '2026-11-02T10:00:00+01:00', orderDate: '2026-11-02T10:00:00+01:00', customer: { name: 'Piet Pietersen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 2', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI2', 1)], shipmentIds: ['S3'] },
-  '1000003': { orderId: '1000003', platform: 'bol', rankedAt: '2026-11-03T10:00:00+01:00', orderDate: '2026-11-03T10:00:00+01:00', customer: { name: 'Kees Klein', street: 'Voorbeeldstraat 3', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000003': { orderId: '1000003', platform: 'bol', charges: [], rankedAt: '2026-11-03T10:00:00+01:00', orderDate: '2026-11-03T10:00:00+01:00', customer: { name: 'Kees Klein', street: 'Voorbeeldstraat 3', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI3', 0)], shipmentIds: [] },
 };
 const api = {

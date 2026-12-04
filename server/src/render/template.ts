@@ -2,12 +2,13 @@ import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, Snapshot } from '../orders.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
+import { chargeRows } from '../invoiceLines.ts';
 import { invoiceableItems, latestShipDate } from '../orders.ts';
 
 export interface InvoiceInput {
   snapshot: Snapshot; settings: Settings; fontCss: string; logoDataUri: string | null;
   invoiceNumber: string; invoiceDate: Date; tz: string;
-  preview: boolean;
+  preview: boolean; labels: { order: string; code: string };
 }
 
 const ENT: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -26,7 +27,7 @@ const header = (i: InvoiceInput) => {
 const meta = (i: InvoiceInput, items: OrderItem[]) => {
   const ship = latestShipDate(items);
   const rows = [['Factuurnummer', i.invoiceNumber], ['Factuurdatum', formatDate(i.invoiceDate, i.tz)],
-    ['Leverdatum', ship ? formatDate(ship, i.tz) : ''], ['Bestelnummer bol', i.snapshot.orderId],
+    ['Leverdatum', ship ? formatDate(ship, i.tz) : ''], [i.labels.order, i.snapshot.orderId],
     ['Uw referentie', i.snapshot.customer.orderReference ?? '']];
   return `<dl class="meta">${rows.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
 };
@@ -38,17 +39,19 @@ const parties = (i: InvoiceInput, items: OrderItem[]) => {
   return `<section class="parties"><div class="customer">${addr}</div>${meta(i, items)}</section>`;
 };
 
+export type Row = { thumb?: string; title: string; code: string; qty: string; price: string; total: string };
+
 const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
-  const row = (r: { thumb?: string; title: string; code: string; qty: string; price: string; total: string }) =>
+  const row = (r: Row) =>
     `<tr><td class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ''}</td><td>${esc(r.title)}</td><td>${esc(r.code)}</td>` +
     `<td class="n">${r.qty}</td><td class="n">${r.price}</td><td class="n">${r.total}</td></tr>`;
   const body = items.map((it) => row({ thumb: i.snapshot.thumbnails[it.orderItemId], title: it.title, code: it.code, qty: String(it.quantityShipped),
     price: formatEuro(shownUnitPrice(it)) + (isDiscounted(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
-  return `<table class="items"><thead><tr><th></th><th>Artikel</th><th>EAN</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}</tbody></table>`;
+  return `<table class="items"><thead><tr><th></th><th>Artikel</th><th>${esc(i.labels.code)}</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}${chargeRows(i.snapshot.charges, row)}</tbody></table>`;
 };
 
 const totals = (i: InvoiceInput, items: OrderItem[]) => {
-  const t = invoiceTotals(items);
+  const t = invoiceTotals(items, i.snapshot.charges);
   return `<table class="totals"><tr><td>Subtotaal (excl. btw)</td><td class="n">${formatEuro(t.subtotal)}</td></tr>` +
     `<tr><td>Btw ${VAT_PERCENT}%</td><td class="n">${formatEuro(t.vat)}</td></tr>` +
     `<tr class="grand"><td>Totaal (incl. btw)</td><td class="n">${formatEuro(t.total)}</td></tr></table>`;

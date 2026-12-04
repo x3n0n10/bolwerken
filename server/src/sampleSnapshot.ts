@@ -9,5 +9,5 @@ export const sampleSnapshot = (): Snapshot => ({
     { orderItemId: 'S2', code: '8710000000028', title: 'Tweede voorbeeldproduct', unitPrice: 1299, totalPrice: 1299, quantity: 1, quantityShipped: 1, quantityCancelled: 0, shipDate: '2026-11-03' },
     { orderItemId: 'S3', code: '8710000000035', title: 'Derde voorbeeldproduct', unitPrice: 899, totalPrice: 899, quantity: 1, quantityShipped: 1, quantityCancelled: 0, shipDate: '2026-11-04' },
   ],
-  shipmentIds: ['SH1'], thumbnails: {},
+  charges: [], shipmentIds: ['SH1'], thumbnails: {},
 });

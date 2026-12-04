@@ -50,7 +50,7 @@ export async function readInvoicePdf({ config }: { config: Config }, invoiceNumb
 export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
   return deps.renderer.renderPdf(renderInvoiceHtml({
     snapshot, settings, ...deps.assets.get(), ...assets,
-    invoiceNumber, invoiceDate: now, tz: deps.config.tz, preview,
+    invoiceNumber, invoiceDate: now, labels: { order: 'Bestelnummer bol', code: 'EAN' }, tz: deps.config.tz, preview,
   }));
 }
 
@@ -90,7 +90,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const settings = getSettings(db);
   if (![settings.companyName, settings.street, settings.postalCode, settings.city, settings.kvk, settings.btw].every((v) => v.trim()))
     throw new SettingsIncompleteError();
-  const total = invoiceTotals(items).total;
+  const total = invoiceTotals(items, snap.charges).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
   const invoiceNumber = await invoiceNumberFor(deps, snap, settings.numberFormat);

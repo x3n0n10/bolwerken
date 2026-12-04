@@ -64,7 +64,7 @@ export class BolApi {
       return item;
     });
     return { orderId: order.orderId, platform: 'bol', orderDate: order.orderPlacedDateTime, rankedAt: order.orderPlacedDateTime, customer: toCustomer(order),
-      items, shipmentIds: shipments.map((x) => x.shipmentId) };
+      items, charges: [], shipmentIds: shipments.map((x) => x.shipmentId) };
   }
 
   listInvoiceRequests({ refresh = false }: { refresh?: boolean } = {}): Promise<InvoiceRequest[]> {
