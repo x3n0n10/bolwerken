@@ -1,5 +1,6 @@
 import { matchPath } from 'react-router-dom';
 import type { PlatformId } from '../../server/src/orders.ts';
+import { normalizeWooOrderId } from '../../server/src/woo/id.ts';
 
 export type Tab = 'start' | 'historie' | 'instellingen';
 export type RouteMeta = {
@@ -20,7 +21,8 @@ export const ROUTES = [
   { path: '/instellingen', tab: 'instellingen', level: 0 },
 ] as const satisfies readonly RouteMeta[];
 
-export const orderPath = (platform: PlatformId, id: string) => `/bestelling/${platform}/${encodeURIComponent(id)}`;
+// Woo numbers are often typed as #1234; the route reads better without the #.
+export const orderPath = (platform: PlatformId, id: string) => `/bestelling/${platform}/${encodeURIComponent(platform === 'woo' ? normalizeWooOrderId(id) ?? id.trim() : id)}`;
 export const previewPath = (platform: PlatformId, id: string, snapshotId: string) => `${orderPath(platform, id)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`;
 export const invoicePath = (number: string) => `/factuur/${encodeURIComponent(number)}`;
 

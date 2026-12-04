@@ -46,7 +46,8 @@ export default function Home() {
             <Segmented label="Platform" options={PLATFORMS.filter((p) => platforms.some((e) => e.id === p.id)).map((p) => [p.id, p.label])}
               value={platform} onChange={choose} track="border border-white/30 bg-white/15" selected="bg-white text-hero-1" />
           </div>
-        )}        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(platform, id), { viewTransition: true }); }}>
+        )}
+        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(platform, id), { viewTransition: true }); }}>
           <label htmlFor="order" className="sr-only">Bestelnummer</label>
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
             className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder={PLATFORMS.find((p) => p.id === platform)!.placeholder} />

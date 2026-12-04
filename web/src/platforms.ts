@@ -3,11 +3,15 @@ import { useLayoutEffect } from 'react';
 import type { PlatformId } from '../../server/src/orders.ts';
 import type { Root } from './appearance.ts';
 
-export const PLATFORMS: { id: PlatformId; label: string; letter: string; placeholder: string }[] = [
-  { id: 'bol', label: 'bol', letter: 'B', placeholder: 'Bestelnummer' },
-  { id: 'woo', label: 'Woo', letter: 'W', placeholder: 'Bestelnummer (#1234)' },
+export const PLATFORMS: { id: PlatformId; label: string; letter: string; badge: string; placeholder: string }[] = [
+  { id: 'bol', label: 'bol', letter: 'B', badge: 'bg-bol/15 text-bol', placeholder: 'Bestelnummer' },
+  { id: 'woo', label: 'Woo', letter: 'W', badge: 'bg-woo/15 text-woo', placeholder: 'Bestelnummer (#1234)' },
 ];
 const KEY = 'platform';
+
+export const isPlatform = (id: string | undefined): id is PlatformId => PLATFORMS.some((p) => p.id === id);
+
+export const uploadsFor = (enabled: { id: PlatformId; uploads: boolean }[], id: PlatformId) => enabled.find((p) => p.id === id)?.uploads ?? false;
 
 export function readPlatform(enabled: PlatformId[], storage: Pick<Storage, 'getItem'> = localStorage): PlatformId {
   try {
@@ -26,9 +30,9 @@ export function applyPlatform(id: PlatformId, root: Root = document.documentElem
 }
 
 // Pages about one order or invoice take that platform's colours; leaving restores the choice shown before.
-export function usePlatformTheme(id: PlatformId | undefined) {
+export function usePlatformTheme(id: string | undefined) {
   useLayoutEffect(() => {
-    if (!id) return;
+    if (!isPlatform(id)) return;
     const root = document.documentElement;
     const prev = root.dataset.platform;
     applyPlatform(id, root);

@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 export type OpenRequest = InvoiceRequest & { invoiceNumber?: string };
-export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'createdAt'>; existingInvoice: string | null; unshippedCount: number };
+export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'createdAt'>; labels: { order: string; code: string }; existingInvoice: string | null; unshippedCount: number };
 export type InvoiceListItem = ReturnType<typeof listInvoices>[number];
 export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[]; uploadStatus: ReturnType<typeof aggregate>; requested: boolean };
 export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[];

@@ -17,13 +17,13 @@ export default function Order() {
   const { data: view, error, reload } = useLoad((s) => getOrder(platform, orderId, s), [platform, orderId]);
 
   if (error) return <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
-  if (!view) return <p className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>;
+  if (!view) return <p className="text-muted">{platform === 'bol' ? <Bol>bol is druk, even geduld…</Bol> : 'Laden…'}</p>;
 
-  const { order, existingInvoice, unshippedCount, snapshotId } = view;
+  const { order, labels, existingInvoice, unshippedCount, snapshotId } = view;
   const c = order.customer;
   const shipped = invoiceableItems(order);
   const dates = shipDates(shipped);
-  const total = formatEuro(invoiceTotals(shipped).total);
+  const total = formatEuro(invoiceTotals(shipped, order.charges).total);
   return (
     <div className="space-y-5">
       <h1 className="title tabular-nums">Bestelling {order.orderId}</h1>
@@ -60,7 +60,7 @@ export default function Order() {
                 {thumb ? <img src={thumb} alt="" className="h-[50px] w-[50px] shrink-0 rounded-xl object-contain" /> : <div className="h-[50px] w-[50px] shrink-0 rounded-xl bg-sep/60" />}
                 <div className="min-w-0 flex-1">
                   <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
-                  <div className="text-sm text-muted">EAN {i.code}</div>
+                  <div className="text-sm text-muted">{labels.code} {i.code}</div>
                   <div className="text-sm text-muted">
                     {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
                     {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}
@@ -69,6 +69,12 @@ export default function Order() {
               </div>
             );
           })}
+          {order.charges.map((c) => (
+            <div key={c.label} className="row justify-between py-3">
+              <span className="min-w-0 flex-1 break-words">{c.label}</span>
+              <span className="tabular-nums">{formatEuro(c.amount)}</span>
+            </div>
+          ))}
         </div>
 
         <aside className="card space-y-4 md:sticky md:top-[88px]">

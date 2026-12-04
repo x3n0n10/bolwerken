@@ -38,3 +38,9 @@ test('direction', () => {
   assert.equal(direction(m('/factuur/X'), m('/')), 'fade');      // tab switch from deep page
   assert.equal(direction(undefined, m('/')), 'fade');
 });
+
+test('woo order numbers lose one leading # in the path', () => {
+  assert.equal(orderPath('woo', '#1001'), '/bestelling/woo/1001');
+  assert.equal(orderPath('woo', '##1001'), '/bestelling/woo/%23%231001');
+  assert.equal(orderPath('bol', '#1001'), '/bestelling/bol/%231001');
+});

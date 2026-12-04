@@ -1,4 +1,3 @@
-import { normalizeOrderId } from '../bol/api.ts';
 import { joinWords, localDate } from '../format.ts';
 import { shippedLineTotal } from '../money.ts';
 import type { Cents } from '../money.ts';
@@ -28,10 +27,7 @@ function cents(...amounts: string[]): Cents {
   return c;
 }
 
-export function normalizeWooOrderId(input: string): string | null {
-  const s = normalizeOrderId(input).replace(/^#/, '');
-  return /^\d{1,10}$/.test(s) ? s : null;
-}
+export { normalizeWooOrderId } from './id.ts';
 
 function toCustomer(b: Address = {}): Customer {
   const c: Customer = { name: joinWords(b.first_name, b.last_name), street: joinWords(b.address_1, b.address_2),
