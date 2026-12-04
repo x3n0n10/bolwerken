@@ -42,12 +42,13 @@ const parties = (i: InvoiceInput, items: OrderItem[]) => {
 export type Row = { thumb?: string; title: string; code: string; qty: string; price: string; total: string };
 
 const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
+  const withCode = items.some((it) => it.code);
   const row = (r: Row) =>
-    `<tr><td class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ''}</td><td>${esc(r.title)}</td><td>${esc(r.code)}</td>` +
+    `<tr><td class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ''}</td><td>${esc(r.title)}</td>${withCode ? `<td>${esc(r.code)}</td>` : ''}` +
     `<td class="n">${r.qty}</td><td class="n">${r.price}</td><td class="n">${r.total}</td></tr>`;
   const body = items.map((it) => row({ thumb: i.snapshot.thumbnails[it.orderItemId], title: it.title, code: it.code, qty: String(it.quantityShipped),
     price: formatEuro(shownUnitPrice(it)) + (isDiscounted(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
-  return `<table class="items"><thead><tr><th></th><th>Artikel</th><th>${esc(i.labels.code)}</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}${chargeRows(i.snapshot.charges, row)}</tbody></table>`;
+  return `<table class="items"><thead><tr><th></th><th>Artikel</th>${withCode ? `<th>${esc(i.labels.code)}</th>` : ''}<th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}${chargeRows(i.snapshot.charges, row)}</tbody></table>`;
 };
 
 const totals = (i: InvoiceInput, items: OrderItem[]) => {

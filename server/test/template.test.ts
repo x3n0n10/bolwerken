@@ -126,3 +126,17 @@ test('{METHOD} in the payment line is the order payment method, or de webshop', 
   assert.match(line('Pay $$ $&'), /Betaald via Pay \$\$ \$&amp;/);
   assert.match(render(), /Betaald via bol\.com/);
 });
+
+const cellCounts = (h: string) =>
+  h.split('<table class="items">')[1].split('</table>')[0].split('<tr>').slice(1).map((r) => r.match(/<t[dh][\s>]/g)!.length);
+test('code column is dropped when no item has a code, charge rows included', () => {
+  const items = snap.items.map((it) => ({ ...it, code: '' }));
+  const h = render({ snapshot: { items, charges: [{ label: 'Verzendkosten', amount: 495 }] } });
+  assert.ok(!h.includes('<th>EAN</th>') && !h.includes('1111111111111'));
+  assert.deepEqual(cellCounts(h), [5, 5, 5]);
+});
+test('code column is kept when an item has a code', () => {
+  const h = render();
+  assert.ok(h.includes('<th>EAN</th>') && h.includes('<td>1111111111111</td>'));
+  assert.deepEqual(cellCounts(h), [6, 6]);
+});
