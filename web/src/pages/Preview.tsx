@@ -4,9 +4,12 @@ import { invoicePath, orderPath } from '../nav.ts';
 import { ApiError, confirm, errorText, preview } from '../api.ts';
 import PdfView from '../components/PdfView.tsx';
 import { Bol } from '../components/Bol.tsx';
+import { usePlatformTheme } from '../platforms.ts';
+import type { PlatformId } from '../../../server/src/orders.ts';
 
 export default function Preview() {
-  const { orderId = '' } = useParams();
+  const { platform = 'bol', orderId = '' } = useParams<{ platform: PlatformId; orderId: string }>();
+  usePlatformTheme(platform);
   const [q] = useSearchParams();
   const snapshotId = q.get('s') ?? '';
   const nav = useNavigate();
@@ -32,7 +35,7 @@ export default function Preview() {
   if (expired) return (
     <div className="space-y-3">
       <p role="alert">Deze bestelling is verlopen. Laad de bestelling opnieuw.</p>
-      <button className="btn-primary" onClick={() => nav(orderPath(orderId), { viewTransition: true })}>Bestelling opnieuw laden</button>
+      <button className="btn-primary" onClick={() => nav(orderPath(platform, orderId), { viewTransition: true })}>Bestelling opnieuw laden</button>
     </div>
   );
 

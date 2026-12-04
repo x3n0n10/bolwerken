@@ -38,7 +38,9 @@ export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'E
 
 export const getConfig = () => json<Config>('/config');
 export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenRequest[]>(`/requests${refresh ? '?refresh=1' : ''}`, { signal });
-export const getOrder = (id: string, signal?: AbortSignal) => json<OrderView>(`/bol/orders/${num(normalizeOrderId(id))}`, { signal });
+// The server normalises per platform (e.g. Woo's #1234); the client only drops whitespace.
+export const getOrder = (platform: PlatformId, id: string, signal?: AbortSignal) =>
+  json<OrderView>(`/${platform}/orders/${num(normalizeOrderId(id))}`, { signal });
 export const preview = async (snapshotId: string, signal?: AbortSignal): Promise<Blob> =>
   (await send(`/snapshots/${num(snapshotId)}/preview`, { method: 'POST', signal })).blob();
 export const confirm = (snapshotId: string) =>

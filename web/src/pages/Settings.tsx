@@ -7,6 +7,8 @@ import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 import { Bol } from '../components/Bol.tsx';
 import { readTheme, saveTheme, syncThemeColor, THEMES } from '../appearance.ts';
+import { Segmented } from '../components/Segmented.tsx';
+import { PLATFORMS } from '../platforms.ts';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
@@ -17,12 +19,8 @@ function Appearance() {
   const [theme, setTheme] = useState(readTheme);
   return (
     <Section title="Weergave">
-      <div role="group" aria-label="Weergave" className="flex rounded-full bg-bg p-1">
-        {THEMES.map(([t, label]) => (
-          <button key={t} type="button" aria-pressed={theme === t} onClick={() => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
-            className={`min-h-[44px] flex-1 rounded-full text-sm font-semibold ${theme === t ? 'bg-tint text-on-tint' : 'text-muted'}`}>{label}</button>
-        ))}
-      </div>
+      <Segmented label="Weergave" options={THEMES} value={theme} onChange={(t) => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
+        track="bg-bg text-muted" selected="bg-tint text-on-tint" />
     </Section>
   );
 }
@@ -34,7 +32,6 @@ const FILE = 'block max-w-full text-sm text-muted file:mr-3 file:min-h-[44px] fi
 type Text = (typeof TEXT_KEYS)[number];
 const COMPANY: [Text, string, boolean][] = [['companyName', 'Bedrijfsnaam', true], ['street', 'Straat en huisnummer', true], ['postalCode', 'Postcode', true],
   ['city', 'Plaats', true], ['kvk', 'KVK-nummer', true], ['btw', 'BTW-nummer', true], ['iban', 'IBAN', false], ['email', 'E-mail', false]];
-const PLATFORM_LABEL: Record<PlatformId, string> = { bol: 'bol', woo: 'WooCommerce' };
 const TEXTS: [Text, string][] = [['headerText', 'Tekst boven artikelen'], ['thankYouText', 'Bedankt-tekst'],
   ['closingText', 'Afsluiting'], ['signatureName', 'Ondertekening'], ['footerText', 'Voettekst']];
 
@@ -139,7 +136,7 @@ function Form({ view }: { view: SettingsView }) {
       <Section title="Factuurnummer">
         {platforms.map((id) => (
           <div key={id} className="space-y-3">
-            {platforms.length > 1 && <h3 className="font-semibold"><Bol>{PLATFORM_LABEL[id]}</Bol></h3>}
+            {platforms.length > 1 && <h3 className="font-semibold"><Bol>{PLATFORMS.find((p) => p.id === id)!.label}</Bol></h3>}
             <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
               <input className="field" placeholder="{YYYY} {YY} {NUMBER:4}" value={s.platforms[id].numberFormat} onChange={(e) => setPlatform(id, 'numberFormat', e.target.value)} />
             </Field>

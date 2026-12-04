@@ -3,16 +3,18 @@ import { invoicePath, previewPath } from '../nav.ts';
 import { getOrder } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
-import { invoiceableItems, shipDates } from '../../../server/src/orders.ts';
+import { invoiceableItems, shipDates, type PlatformId } from '../../../server/src/orders.ts';
+import { usePlatformTheme } from '../platforms.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shownUnitPrice } from '../../../server/src/money.ts';
 import { Bol } from '../components/Bol.tsx';
 
 export default function Order() {
-  const { orderId = '' } = useParams();
+  const { platform = 'bol', orderId = '' } = useParams<{ platform: PlatformId; orderId: string }>();
+  usePlatformTheme(platform);
   const nav = useNavigate();
   const tz = useTz();
-  const { data: view, error, reload } = useLoad((s) => getOrder(orderId, s), [orderId]);
+  const { data: view, error, reload } = useLoad((s) => getOrder(platform, orderId, s), [platform, orderId]);
 
   if (error) return <p role="alert" className="text-err"><Bol>{error}</Bol> <button className="btn-secondary ml-2" onClick={reload}>Opnieuw</button></p>;
   if (!view) return <p className="text-muted"><Bol>bol is druk, even geduld…</Bol></p>;
@@ -80,7 +82,7 @@ export default function Order() {
             <span className="tabular-nums">{total}</span>
           </p>
           {!existingInvoice && shipped.length > 0 && (
-            <button className="btn-primary w-full" onClick={() => nav(previewPath(orderId, snapshotId), { viewTransition: true })}>
+            <button className="btn-primary w-full" onClick={() => nav(previewPath(platform, orderId, snapshotId), { viewTransition: true })}>
               Factuur maken
             </button>
           )}

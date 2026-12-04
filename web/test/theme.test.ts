@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { uploadStatus } from '../src/uploadStatus.ts';
+import { themeColor } from '../src/appearance.ts';
 
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => {
   const p = join(d, f);
@@ -20,4 +21,11 @@ test('upload status chips use tokens', () => {
   assert.deepEqual(uploadStatus('processing'), ['Bezig', 'bg-warn/15 text-warn']);
   assert.deepEqual(uploadStatus('none'), ['Niet geüpload', 'bg-muted/15 text-muted']);
   assert.deepEqual(uploadStatus('weird'), ['weird', 'bg-muted/15 text-muted']);
+});
+
+test('woo hero status bar colour', () => {
+  assert.equal(themeColor('light', true, 'woo'), '#7f54b3');
+  assert.equal(themeColor('dark', true, 'woo'), '#563482');
+  assert.equal(themeColor('light', false, 'woo'), '#f4f5fa');
+  assert.equal(themeColor('light', true, 'bol'), '#0000c8');
 });

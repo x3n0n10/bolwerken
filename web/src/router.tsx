@@ -12,8 +12,8 @@ const Settings = lazy(() => import('./pages/Settings.tsx'));
 
 const ELEMENTS = {
   '/': <Home />,
-  '/bestelling/:orderId': <Order />,
-  '/bestelling/:orderId/voorbeeld': <Preview />,
+  '/bestelling/:platform/:orderId': <Order />,
+  '/bestelling/:platform/:orderId/voorbeeld': <Preview />,
   '/factuur/:number': <Invoice />,
   '/historie': <History />,
   '/instellingen': <Settings />,
