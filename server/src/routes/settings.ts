@@ -7,6 +7,7 @@ import type { Config } from '../config.ts';
 import { getSettings, saveSettings, TEXT_KEYS, transaction, type Db, type Settings } from '../db.ts';
 import { localDate } from '../format.ts';
 import { renderPdf } from '../invoices.ts';
+import { BOL_LABELS } from '../bol/platform.ts';
 import { numberingState, setOffset } from '../orderIndex.ts';
 import { formatInvoiceNumber, validateFormat } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
@@ -125,7 +126,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     if ('error' in p) return bad(res, p.error);
     const settings = { ...cur, ...p.patch };
     const snapshot = sampleSnapshot();
-    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, example(settings.numberFormat), new Date(), true, { fontCss: fontFaceCss(settings, config.dataDir) });
+    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, BOL_LABELS, example(settings.numberFormat), new Date(), true, { fontCss: fontFaceCss(settings, config.dataDir) });
     res.type('application/pdf').set('Cache-Control', 'no-store').send(pdf);
   });
   return r;

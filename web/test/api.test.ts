@@ -25,5 +25,5 @@ test('invoice numbers with a slash are URL-encoded; order numbers lose whitespac
   await getInvoice('2026/0001');
   await getOrder(' 100 0001 ');
   await getOrder(' A2K8 290LP8 ');
-  assert.deepEqual(urls, ['/api/invoices/2026%2F0001', '/api/orders/1000001', '/api/orders/A2K8290LP8']);
+  assert.deepEqual(urls, ['/api/invoices/2026%2F0001', '/api/bol/orders/1000001', '/api/bol/orders/A2K8290LP8']);
 });

@@ -11,9 +11,10 @@ import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } 
 import { invoiceTotals } from './money.ts';
 import { fileStem, formatInvoiceNumber } from './numbering.ts';
 import { orderSequence, upsertOrders } from './orderIndex.ts';
+import { platformOf, type Platform } from './platforms.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
-export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'orderSync'>;
+export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'platforms'>;
 
 export class SnapshotExpiredError extends Error {}
 export class NothingToInvoiceError extends Error {}
@@ -47,16 +48,16 @@ export async function readInvoicePdf({ config }: { config: Config }, invoiceNumb
 }
 
 // `assets` overrides the cached font/logo, e.g. for unsaved settings in the sample preview.
-export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
+export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, labels: Platform['labels'], invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
   return deps.renderer.renderPdf(renderInvoiceHtml({
     snapshot, settings, ...deps.assets.get(), ...assets,
-    invoiceNumber, invoiceDate: now, labels: { order: 'Bestelnummer bol', code: 'EAN' }, tz: deps.config.tz, preview,
+    invoiceNumber, invoiceDate: now, labels, tz: deps.config.tz, preview,
   }));
 }
 
 // The order's position among the year's orders in the index; refusals surface as orderIndex errors.
 async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
-  await deps.orderSync.sync();
+  await platformOf(deps.platforms, snap.platform).index.sync();
   upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
   const { year, sequence } = orderSequence(deps.db, snap.platform, snap.orderId);
   return formatInvoiceNumber(format, sequence, year);
@@ -66,7 +67,7 @@ export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = ne
   const snap = snapshotOrThrow(deps, snapshotId);
   if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError();
   const settings = getSettings(deps.db);
-  return renderPdf(deps, settings, snap, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
+  return renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
 }
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
@@ -97,7 +98,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const final = join(config.invoicesDir, invoiceFileName(invoiceNumber));
   // e.g. a PDF left from an older format or a reset database: refuse rather than inherit it
   if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
-  const pdf = await renderPdf(deps, settings, snap, invoiceNumber, now, false);
+  const pdf = await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, false);
   const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
   let committed = false;
   try {

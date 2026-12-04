@@ -1,6 +1,7 @@
 import type { Cents } from './money.ts';
 
-export type PlatformId = 'bol' | 'woo';
+export const PLATFORM_IDS = ['bol', 'woo'] as const; // list order
+export type PlatformId = typeof PLATFORM_IDS[number];
 
 export interface Customer { company?: string; vatNumber?: string; orderReference?: string /* the customer's own reference */; name: string;
   street: string; postalCode: string; city: string; countryCode: string }

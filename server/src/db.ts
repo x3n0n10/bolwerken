@@ -1,4 +1,4 @@
-import { chmodSync, closeSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, closeSync, mkdirSync, openSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { validateFormat } from './numbering.ts';
@@ -90,7 +90,10 @@ function addPlatforms(db: Db, path: string): void {
       fd = openSync(backup, 'wx', 0o600);
     }
     closeSync(fd);
-    db.prepare('VACUUM INTO ?').run(backup); // VACUUM INTO accepts an existing empty file
+    try { db.prepare('VACUUM INTO ?').run(backup); } catch (e) { // VACUUM INTO accepts an existing empty file
+      try { unlinkSync(backup); } catch {} // no partial backup left behind; the VACUUM error is the one to report
+      throw e;
+    }
     console.log(`database: upgrading for platforms, backup at ${backup}`);
   }
   // Rebuilt tables are swapped in by renaming; foreign keys off and legacy renames keep bol_uploads pointing at "invoices".

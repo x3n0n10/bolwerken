@@ -16,9 +16,13 @@ test('invalid TZ throws, message names TZ', () => {
 test('READ_ONLY accepts true/1/yes', () => {
   for (const v of ['true', '1', 'yes']) assert.equal(loadConfig({ ...base, READ_ONLY: v }).readOnly, true);
 });
-test('missing credentials throws, message names the variable', () => {
-  assert.throws(() => loadConfig({}), /BOL_CLIENT_ID/);
-  assert.throws(() => loadConfig({ BOL_CLIENT_ID: 'id' }), /BOL_CLIENT_SECRET/);
+test('no platform configured is refused', () => {
+  assert.throws(() => loadConfig({}), { message: 'Configure at least one platform (BOL_CLIENT_ID/BOL_CLIENT_SECRET or WOO_URL/WOO_CONSUMER_KEY/WOO_CONSUMER_SECRET)' });
+});
+test('half a bol credential is refused', () => {
+  for (const env of [{ BOL_CLIENT_ID: 'id' }, { BOL_CLIENT_SECRET: 's' }])
+    assert.throws(() => loadConfig(env), { message: 'Set both BOL_CLIENT_ID and BOL_CLIENT_SECRET' });
+  assert.deepEqual(loadConfig(base).bol, { clientId: 'id', clientSecret: 's' });
 });
 test('overrides', () => {
   const c = loadConfig({ ...base, BOL_DEMO: 'true', TZ: 'UTC', DATA_DIR: '/d', INVOICES_DIR: '/i', PORT: '8080', CHROMIUM_PATH: '/c' });

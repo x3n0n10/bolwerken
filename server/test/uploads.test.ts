@@ -12,18 +12,19 @@ import { listUploads, openDb, upsertUpload } from '../src/db.ts';
 import { invoiceFileName, InvoiceNotFoundError, NoInvoiceRequestError, NoShipmentsError, PdfTooLargeError } from '../src/invoices.ts';
 import { apiErrorHandler } from '../src/http/errors.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
+import type { Platform } from '../src/platforms.ts';
 import { refreshPolling, resumePolling, settled, startUpload, type UploadDeps } from '../src/uploads.ts';
 
 type Status = 'pending' | 'success' | 'failure';
 const NUMBER = '2026/0001';
 
-function setup(opts: { requested?: boolean; shipments?: string[]; statuses?: (id: string, call: number) => Status; pdfBytes?: number; env?: Record<string, string> } = {}) {
+function setup(opts: { platform?: string; requested?: boolean; shipments?: string[]; statuses?: (id: string, call: number) => Status; pdfBytes?: number; env?: Record<string, string> } = {}) {
   const shipments = opts.shipments ?? ['S1', 'S2'];
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')), ...opts.env });
   writeFileSync(join(config.invoicesDir, invoiceFileName(NUMBER)), Buffer.alloc(opts.pdfBytes ?? 1000, 1));
-  const { lastInsertRowid } = db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES ('bol',?,?,?,?,?)")
-    .run(NUMBER, '1000001', 'Jan Jansen', 1299, '2026-11-05T00:00:00Z');
+  const { lastInsertRowid } = db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)")
+    .run(opts.platform ?? 'bol', NUMBER, '1000001', 'Jan Jansen', 1299, '2026-11-05T00:00:00Z');
   const id = Number(lastInsertRowid);
   for (const s of shipments) upsertUpload(db, { invoice_id: id, shipment_id: s, status: 'none', process_id: null, updated_at: 'x' });
   const uploaded: string[] = [];
@@ -35,7 +36,7 @@ function setup(opts: { requested?: boolean; shipments?: string[]; statuses?: (id
   };
   let t = 1_000_000;
   const sleeps: number[] = [];
-  const deps: UploadDeps = { config, db, api, now: () => t, sleep: async (ms) => { sleeps.push(ms); t += ms; } };
+  const deps: UploadDeps = { config, db, api, platforms: { bol: { uploads: true } as Platform }, now: () => t, sleep: async (ms) => { sleeps.push(ms); t += ms; } };
   return { db, config, id, deps, api, uploaded, sleeps, shipments };
 }
 const statuses = (db: ReturnType<typeof setup>['db'], id: number) => listUploads(db, id).map((r) => r.status);
@@ -51,6 +52,14 @@ test('two shipments -> two uploads, polled to success', async () => {
 
 test('no open bol invoice request -> refused, nothing uploaded', async () => {
   const t = setup({ requested: false });
+  await assert.rejects(startUpload(t.deps, NUMBER), NoInvoiceRequestError);
+  assert.deepEqual(t.uploaded, []);
+});
+
+test('upload is refused for a platform without upload', async () => {
+  const t = setup({ platform: 'woo' });
+  await assert.rejects(startUpload(t.deps, NUMBER), NoInvoiceRequestError);
+  t.deps.platforms = { ...t.deps.platforms, woo: { uploads: false } as Platform };
   await assert.rejects(startUpload(t.deps, NUMBER), NoInvoiceRequestError);
   assert.deepEqual(t.uploaded, []);
 });
@@ -157,8 +166,8 @@ test('missing PDF -> InvoiceNotFoundError (404 via handler)', async () => {
 });
 
 function server(t: ReturnType<typeof setup>) {
-  const services = { orderSync: { sync: async () => {} }, api: { ...t.api, getOrder: async () => { throw new Error('unused'); } },
-    renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) }, thumbs: { getMany: async () => ({}) },
+  const services = { platforms: t.deps.platforms, api: t.api,
+    renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) },
     snapshots: new SnapshotStore(), assets: new AssetCache(t.db, t.config.dataDir) };
   const s = createApp({ config: t.config, db: t.db, ...services }).listen(0);
   const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
@@ -177,7 +186,7 @@ test('POST upload -> 202 with rows; GET /api/config', async () => {
     const body = await r.json() as { uploads: { shipment_id: string }[] };
     assert.deepEqual(body.uploads.map((u) => u.shipment_id), ['S1', 'S2']);
     assert.deepEqual(t.uploaded, []);
-    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: false, demo: false, tz: 'Europe/Amsterdam' });
+    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: false, demo: false, tz: 'Europe/Amsterdam', platforms: [{ id: 'bol', uploads: true }] });
   } finally { s.close(); }
 });
 
@@ -189,7 +198,7 @@ test('READ_ONLY -> 403 and no uploadInvoice call', async () => {
     assert.equal(r.status, 403);
     assert.deepEqual(await r.json(), { error: 'Alleen-lezen modus: uploaden staat uit' });
     assert.deepEqual(t.uploaded, []);
-    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: true, demo: false, tz: 'Europe/Amsterdam' });
+    assert.deepEqual(await (await fetch(base + '/api/config')).json(), { readOnly: true, demo: false, tz: 'Europe/Amsterdam', platforms: [{ id: 'bol', uploads: true }] });
   } finally { s.close(); }
 });
 

@@ -13,6 +13,7 @@ import { listInvoices, listUploads, openDb, saveSettings, type Db } from '../src
 import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
 import { setOffset, upsertOrders } from '../src/orderIndex.ts';
 import { markSynced } from '../src/bol/sync.ts';
+import { createBolPlatform } from '../src/bol/platform.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -31,6 +32,7 @@ const orders: Record<string, OrderData> = {
     items: [item('OI3', 0)], shipmentIds: [] },
 };
 const api = {
+  listOrdersChangedOn: async () => [],
   getOrder: async (id: string) => { const o = orders[id]; if (!o) throw new BolNotFoundError(); return structuredClone(o); },
   uploadInvoice: async () => 'P', getProcessStatus: async () => 'success' as const,
   listInvoiceRequests: async () => [{ orderId: '1000001', shipmentId: 'S1', status: 'OPEN', requestedAt: '2026-11-05T00:00:00Z' },
@@ -51,13 +53,14 @@ function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf
   const real = renderer.renderPdf.bind(renderer);
   const snapshots = new SnapshotStore();
   seedIndex(db, config.tz);
-  const services = { api, orderSync: { sync }, thumbs: { getMany: async () => ({}) }, snapshots, assets: new AssetCache(db, config.dataDir),
+  const bol = { ...createBolPlatform({ db, api, thumbs: { getMany: async () => ({}) }, tz: config.tz }), index: { sync } };
+  const services = { api, platforms: { bol }, snapshots, assets: new AssetCache(db, config.dataDir),
     renderer: { renderPdf: wrapRender ? wrapRender(real) : real, rasterize: renderer.rasterize.bind(renderer) } };
   const server = createApp({ config, db, ...services }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const deps: InvoiceDeps = { config, db, renderer: services.renderer, assets: services.assets, snapshots, orderSync: services.orderSync };
+  const deps: InvoiceDeps = { config, db, renderer: services.renderer, assets: services.assets, snapshots, platforms: services.platforms };
   const post = (path: string, body: unknown) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) });
-  const load = async (orderId: string) => (await (await fetch(`${base}/api/orders/${orderId}`)).json()).snapshotId as string;
+  const load = async (orderId: string) => (await (await fetch(`${base}/api/bol/orders/${orderId}`)).json()).snapshotId as string;
   const files = () => readdirSync(config.invoicesDir);
   return { db, config, deps, base, post, load, files, close: () => server.close() };
 }
@@ -183,15 +186,15 @@ test('incomplete company settings -> 422 on confirm, preview still works', async
   t.close();
 });
 
-test('GET /api/orders/" 12ab " -> 400; unknown -> 404 Dutch message; alphanumeric ids accepted', async () => {
+test('GET /api/bol/orders/" 12ab " -> 400; unknown -> 404 Dutch message; alphanumeric ids accepted', async () => {
   const t = setup();
   for (const id of [' 12ab ', '1234-5678']) {
-    const bad = await fetch(`${t.base}/api/orders/${encodeURIComponent(id)}`);
+    const bad = await fetch(`${t.base}/api/bol/orders/${encodeURIComponent(id)}`);
     assert.equal(bad.status, 400);
     assert.equal((await bad.json()).error, 'Ongeldig bestelnummer');
   }
-  assert.equal((await fetch(`${t.base}/api/orders/A2K8290LP8`)).status, 404);
-  const nf = await fetch(`${t.base}/api/orders/9999999`);
+  assert.equal((await fetch(`${t.base}/api/bol/orders/A2K8290LP8`)).status, 404);
+  const nf = await fetch(`${t.base}/api/bol/orders/9999999`);
   assert.equal(nf.status, 404);
   assert.equal((await nf.json()).error, 'Bestelling niet gevonden of ouder dan 3 maanden');
   t.close();
@@ -200,9 +203,11 @@ test('GET /api/orders/" 12ab " -> 400; unknown -> 404 Dutch message; alphanumeri
 test('order response and requests carry invoice info', async () => {
   const t = setup(); const id = await t.load('1000001');
   await t.post(`/api/snapshots/${id}/confirm`, {});
-  const o = await (await fetch(`${t.base}/api/orders/1000001`)).json();
+  const o = await (await fetch(`${t.base}/api/bol/orders/1000001`)).json();
   assert.equal(o.existingInvoice, '2026-0100');
   assert.equal(o.unshippedCount, 0);
+  assert.equal(o.order.platform, 'bol');
+  assert.deepEqual(o.labels, { order: 'Bestelnummer bol', code: 'EAN' });
   const reqs = await (await fetch(`${t.base}/api/requests`)).json();
   assert.equal(reqs[0].invoiceNumber, '2026-0100');
   t.close();
@@ -292,5 +297,45 @@ test('history row stores the items total and company as customer name', async ()
   const rows = listInvoices(t.db);
   assert.equal(rows[0].total_incl_vat, 1299);
   assert.equal(rows[0].customer_name, 'Voorbeeld BV');
+  t.close();
+});
+
+test('unknown platform in the URL gives 404', async () => {
+  const t = setup();
+  for (const p of ['acme', 'woo', 'constructor']) {
+    const r = await fetch(`${t.base}/api/${p}/orders/1000001`);
+    assert.equal(r.status, 404);
+    assert.deepEqual(await r.json(), { error: 'Onbekend platform' });
+  }
+  t.close();
+});
+
+test('config lists enabled platforms', async () => {
+  const t = setup();
+  assert.deepEqual((await (await fetch(`${t.base}/api/config`)).json()).platforms, [{ id: 'bol', uploads: true }]);
+  t.close();
+});
+
+test('invoice rows and detail carry the platform; requests are 404 without bol', async () => {
+  const t = setup();
+  const { invoiceNumber } = await (await t.post(`/api/snapshots/${await t.load('1000001')}/confirm`, {})).json();
+  assert.equal((await (await fetch(`${t.base}/api/invoices`)).json())[0].platform, 'bol');
+  assert.equal((await (await fetch(`${t.base}/api/invoices/${invoiceNumber}`)).json()).platform, 'bol');
+  t.close();
+  const db = openDb(':memory:');
+  const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x' });
+  const s = createApp({ config, db, api, platforms: {}, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir),
+    renderer: { renderPdf: async () => Buffer.alloc(0), rasterize: async () => Buffer.alloc(0) } }).listen(0);
+  const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/api/requests`);
+  assert.equal(r.status, 404);
+  assert.deepEqual(await r.json(), { error: 'Niet gevonden' });
+  s.close();
+});
+
+test('requests list ignores an invoice for the same order number on another platform', async () => {
+  const t = setup();
+  t.db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES ('woo','W1','1000001','x',1,'x')").run();
+  const reqs = await (await fetch(`${t.base}/api/requests`)).json();
+  assert.equal(reqs[0].invoiceNumber, undefined);
   t.close();
 });

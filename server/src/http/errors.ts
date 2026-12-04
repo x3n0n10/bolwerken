@@ -2,11 +2,13 @@ import type { ErrorRequestHandler } from 'express';
 import { BolError, BolNotFoundError, isBolClientError, ReadOnlyError } from '../bol/client.ts';
 import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, InvoiceNumberTakenError, NoInvoiceRequestError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
 import { IndexNotReadyError, OffsetMissingError, OrderTooOldError } from '../orderIndex.ts';
+import { PlatformDisabledError } from '../platforms.ts';
 
 // Maps domain errors to Dutch JSON; mounted after the routes in app.ts.
 export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   const send = (status: number, error: string, extra: object = {}) => res.status(status).json({ error, ...extra });
   if (e instanceof InvoiceNotFoundError) return send(404, 'Factuur niet gevonden');
+  if (e instanceof PlatformDisabledError) return send(404, 'Onbekend platform');
   if (e instanceof NoShipmentsError) return send(409, 'Deze bestelling heeft nog geen zending bij bol');
   if (e instanceof NoInvoiceRequestError) return send(409, 'Er is geen open factuurverzoek van bol voor deze bestelling');
   if (e instanceof PdfTooLargeError) return send(422, 'De factuur is groter dan 2 MB en kan niet naar bol');

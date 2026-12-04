@@ -6,10 +6,9 @@ import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
 import { BolApi } from '../src/bol/api.ts';
 import type { BolClient } from '../src/bol/client.ts';
-import { bolIndexRun } from '../src/bol/sync.ts';
+import { createBolPlatform } from '../src/bol/platform.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db.ts';
-import { OrderSync } from '../src/orderSync.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 import { fx } from './fixtures.ts';
@@ -34,7 +33,7 @@ const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', CHROMIUM
 const db = openDb(join(dir, 'bolwerken.db'));
 const renderer = await Renderer.launch(config);
 const api = new BolApi(client, config.tz);
-const orderSync = new OrderSync(bolIndexRun({ db, api, tz: config.tz }));
-orderSync.start();
-createApp({ config, db, api, renderer, thumbs: { getMany: async () => ({}) }, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), orderSync })
+const bol = createBolPlatform({ db, api, thumbs: { getMany: async () => ({}) }, tz: config.tz });
+bol.index.start();
+createApp({ config, db, api, renderer, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), platforms: { bol } })
   .listen(config.port, () => console.log(`dev server on ${config.port}`));

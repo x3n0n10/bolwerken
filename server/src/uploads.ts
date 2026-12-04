@@ -4,9 +4,10 @@ import { isBolClientError, ReadOnlyError } from './bol/client.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByNumber, listProcessingInvoiceIds, listUploads, upsertUpload, type Db } from './db.ts';
 import { InvoiceNotFoundError, NoInvoiceRequestError, NoShipmentsError, readInvoicePdf } from './invoices.ts';
+import { hasUploads, type Platforms } from './platforms.ts';
 
 export type UploadDeps = {
-  config: Config; db: Db; api: Pick<BolApi, 'uploadInvoice' | 'getProcessStatus' | 'listInvoiceRequests'>;
+  config: Config; db: Db; api: Pick<BolApi, 'uploadInvoice' | 'getProcessStatus' | 'listInvoiceRequests'>; platforms: Platforms;
   sleep?: (ms: number) => Promise<unknown>; now?: () => number; // injected by tests
 };
 
@@ -58,6 +59,7 @@ export async function startUpload(deps: UploadDeps, invoiceNumber: string): Prom
   if (deps.config.readOnly) throw new ReadOnlyError();
   const inv = findInvoiceByNumber(deps.db, invoiceNumber);
   if (!inv) throw new InvoiceNotFoundError();
+  if (!hasUploads(deps.platforms, inv.platform)) throw new NoInvoiceRequestError(); // e.g. a Woo invoice, or bol switched off
   let p = uploading.get(inv.id);
   if (!p) {
     p = upload(deps, inv.id, invoiceNumber, inv.order_number).finally(() => uploading.delete(inv.id));
