@@ -38,3 +38,14 @@ test('discounts: line total and shown unit price follow bol totalPrice, also on 
   assert.equal(shownUnitPrice({ ...partial, quantityShipped: 0 }), 833);
   assert.equal(invoiceTotals([plain, full, partial]).total, 2000 + 2398 + 1667);
 });
+
+test('charges count toward total and VAT', () => {
+  const item = { quantity: 1, quantityShipped: 1, unitPrice: 2495, totalPrice: 2495 };
+  assert.deepEqual(invoiceTotals([item], [{ amount: 495 }]), { total: 2990, vat: 519, subtotal: 2471 });
+  assert.equal(invoiceTotals([item], [{ amount: -500 }]).total, 1995);
+});
+
+test('outsideVat charges are added after the VAT base', () => {
+  const item = { quantity: 1, quantityShipped: 1, unitPrice: 2795, totalPrice: 2795 };
+  assert.deepEqual(invoiceTotals([item], [{ amount: 595, outsideVat: true }]), { subtotal: 2310, vat: 485, total: 3390 });
+});

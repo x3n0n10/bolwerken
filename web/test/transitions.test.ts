@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { installNavDirection, navDirection } from '../src/transitions.ts';
 
 test('navDirection', () => {
-  assert.equal(navDirection('/', '/bestelling/A1', 'PUSH'), 'push');
-  assert.equal(navDirection('/bestelling/A1', '/', 'POP'), 'pop');
+  assert.equal(navDirection('/', '/bestelling/bol/A1', 'PUSH'), 'push');
+  assert.equal(navDirection('/bestelling/bol/A1', '/', 'POP'), 'pop');
   assert.equal(navDirection('/x', '/', 'PUSH'), 'fade'); // unknown route
 });
 

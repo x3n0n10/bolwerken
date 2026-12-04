@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.ts';
-import { numberingState } from '../src/orderIndex.ts';
+import { numberingState as ns } from '../src/orderIndex.ts';
 import { OrderSync } from '../src/orderSync.ts';
+import { bolIndexRun } from '../src/bol/sync.ts';
 
+const numberingState = (db: ReturnType<typeof openDb>) => ns(db, 'bol');
 const now = new Date('2026-11-30T12:00:00Z');
 function setup(failOn?: string) {
   let fail = failOn;
@@ -14,7 +16,7 @@ function setup(failOn?: string) {
     if (d === fail) throw new Error('boom');
     return [{ orderId: `O${d}`, placedAt: `${d}T10:00:00Z` }];
   } };
-  return { db, days, stopFailing: () => { fail = undefined; }, sync: new OrderSync({ db, api, tz: 'Europe/Amsterdam' }) };
+  return { db, days, stopFailing: () => { fail = undefined; }, sync: new OrderSync(bolIndexRun({ db, api, tz: 'Europe/Amsterdam' })) };
 }
 
 test('first sync queries 90 days then marks synced', async () => {

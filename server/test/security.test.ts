@@ -7,7 +7,7 @@ import { openDb, type Db } from '../src/db.ts';
 
 const config = loadConfig({ BOL_CLIENT_ID: 'id', BOL_CLIENT_SECRET: 's' });
 const db = openDb(':memory:');
-const services = {} as unknown as Services; // routes are not exercised here
+const services = { platforms: {} } as unknown as Services; // routes are not exercised here
 const server = createApp({ config, db, ...services }).listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 after(() => server.close());

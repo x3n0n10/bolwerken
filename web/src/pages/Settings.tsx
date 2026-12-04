@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { deleteLogo, errorText, getSettings, numberExample, samplePreview, saveSettings, uploadFont, uploadLogo, type SettingsView } from '../api.ts';
 import { useLoad } from '../useLoad.ts';
-import { useTz } from '../tz.ts';
+import { useConfig, useTz } from '../tz.ts';
+import type { PlatformId } from '../../../server/src/orders.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 import { Bol } from '../components/Bol.tsx';
 import { readTheme, saveTheme, syncThemeColor, THEMES } from '../appearance.ts';
+import { Segmented } from '../components/Segmented.tsx';
+import { PLATFORMS } from '../platforms.ts';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
@@ -16,12 +19,8 @@ function Appearance() {
   const [theme, setTheme] = useState(readTheme);
   return (
     <Section title="Weergave">
-      <div role="group" aria-label="Weergave" className="flex rounded-full bg-bg p-1">
-        {THEMES.map(([t, label]) => (
-          <button key={t} type="button" aria-pressed={theme === t} onClick={() => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
-            className={`min-h-[44px] flex-1 rounded-full text-sm font-semibold ${theme === t ? 'bg-tint text-on-tint' : 'text-muted'}`}>{label}</button>
-        ))}
-      </div>
+      <Segmented label="Weergave" options={THEMES} value={theme} onChange={(t) => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
+        track="bg-bg text-muted" selected="bg-tint text-on-tint" />
     </Section>
   );
 }
@@ -33,31 +32,39 @@ const FILE = 'block max-w-full text-sm text-muted file:mr-3 file:min-h-[44px] fi
 type Text = (typeof TEXT_KEYS)[number];
 const COMPANY: [Text, string, boolean][] = [['companyName', 'Bedrijfsnaam', true], ['street', 'Straat en huisnummer', true], ['postalCode', 'Postcode', true],
   ['city', 'Plaats', true], ['kvk', 'KVK-nummer', true], ['btw', 'BTW-nummer', true], ['iban', 'IBAN', false], ['email', 'E-mail', false]];
-const TEXTS: [Text, string][] = [['headerText', 'Tekst boven artikelen'], ['paymentLine', 'Betaalregel'], ['thankYouText', 'Bedankt-tekst'],
+const TEXTS: [Text, string][] = [['headerText', 'Tekst boven artikelen'], ['thankYouText', 'Bedankt-tekst'],
   ['closingText', 'Afsluiting'], ['signatureName', 'Ondertekening'], ['footerText', 'Voettekst']];
+
+// Live example of a number format, refetched (debounced) only when that format changes.
+function NumberExample({ format }: { format: string }) {
+  const [example, setExample] = useState<{ formatted?: string; error?: string }>({});
+  useEffect(() => {
+    let stale = false;
+    const t = setTimeout(() => numberExample(format).then((r) => !stale && setExample(r), (e) => !stale && setExample({ error: errorText(e) })), 300);
+    return () => { stale = true; clearTimeout(t); };
+  }, [format]);
+  return <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-err"><Bol>{example.error}</Bol></span> : <strong>{example.formatted}</strong>}</p>;
+}
 
 function Form({ view }: { view: SettingsView }) {
   const [s, setS] = useState(view.settings);
   const [fonts, setFonts] = useState(view.fonts);
-  const [example, setExample] = useState<{ formatted?: string; error?: string }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const tz = useTz();
-  const { coverageStart, offsetYear } = view.numbering;
-  const [ordersBefore, setOrdersBefore] = useState(view.numbering.offset?.toString() ?? '');
+  const platforms = useConfig().platforms.map((p) => p.id);
+  const { coverageStart, offsetYear } = view.numbering.bol;
+  const [ordersBefore, setOrdersBefore] = useState(view.numbering.bol.offset?.toString() ?? '');
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<Blob | null>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setS((p) => ({ ...p, [k]: v })); setMsg(null); };
 
-  useEffect(() => {
-    let stale = false;
-    const t = setTimeout(() => numberExample(s.numberFormat).then((r) => !stale && setExample(r), (e) => !stale && setExample({ error: errorText(e) })), 300);
-    return () => { stale = true; clearTimeout(t); };
-  }, [s.numberFormat]);
+  const setPlatform = (id: PlatformId, k: 'numberFormat' | 'paymentLine', v: string) => set('platforms', { ...s.platforms, [id]: { ...s.platforms[id], [k]: v } });
+
 
   const { logoFile: _l, customFontFile: _c, ...writable } = s;
   const lines = s.extraLines.filter((l) => l.trim());
   const body = () => ({ ...writable, extraLines: lines });
-  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore), offsetYear }) });
+  const saveBody = () => ({ ...body(), ...(offsetYear !== null && ordersBefore.trim() !== '' && { ordersBefore: Number(ordersBefore), offsetYear, platform: 'bol' as const }) });
   const run = async (f: () => Promise<void>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg({ ok: false, text: errorText(e) }); } finally { setBusy(false); } };
 
   // Uploads and removal apply at once on the server; only pick up the file-related fields so unsaved edits survive.
@@ -76,7 +83,7 @@ function Form({ view }: { view: SettingsView }) {
   const tooManyLines = lines.length > 6;
   const save = () => run(async () => {
     const v = await saveSettings(saveBody());
-    setS(v.settings); setOrdersBefore(v.numbering.offset?.toString() ?? ''); setMsg({ ok: true, text: 'Opgeslagen' });
+    setS(v.settings); setOrdersBefore(v.numbering.bol.offset?.toString() ?? ''); setMsg({ ok: true, text: 'Opgeslagen' });
   });
 
   return (
@@ -127,15 +134,23 @@ function Form({ view }: { view: SettingsView }) {
       </Section>
 
       <Section title="Factuurnummer">
-        <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
-          <input className="field" placeholder="{YYYY} {YY} {NUMBER:4}" value={s.numberFormat} onChange={(e) => set('numberFormat', e.target.value)} />
-        </Field>
-        {coverageStart === null ? <p className="text-muted"><Bol>De app haalt de bestellingen nog op bij bol.</Bol></p> : offsetYear !== null && (
-          <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
-            <input className="field" type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
-          </Field>
-        )}
-        <p aria-live="polite">Voorbeeld (100e bestelling): {example.error ? <span className="text-err"><Bol>{example.error}</Bol></span> : <strong>{example.formatted}</strong>}</p>
+        {platforms.map((id) => (
+          <div key={id} className="space-y-3">
+            {platforms.length > 1 && <h3 className="font-semibold"><Bol>{PLATFORMS.find((p) => p.id === id)!.label}</Bol></h3>}
+            <Field label="Formaat" hint="Gebruik {YYYY} voor het jaar, {YY} voor twee cijfers en {NUMBER:4} voor het volgnummer met 4 cijfers.">
+              <input className="field" placeholder="{YYYY} {YY} {NUMBER:4}" value={s.platforms[id].numberFormat} onChange={(e) => setPlatform(id, 'numberFormat', e.target.value)} />
+            </Field>
+            {id === 'bol' && (coverageStart === null ? <p className="text-muted"><Bol>De app haalt de bestellingen nog op bij bol.</Bol></p> : offsetYear !== null && (
+              <Field label={`Bestellingen in ${offsetYear} geplaatst vóór ${formatDate(coverageStart, tz)}`} hint="Zie het bol-dashboard.">
+                <input className="field" type="number" inputMode="numeric" min={0} step={1} value={ordersBefore} onChange={(e) => { setOrdersBefore(e.target.value); setMsg(null); }} />
+              </Field>
+            ))}
+            <NumberExample format={s.platforms[id].numberFormat} />
+            <Field label="Betaalregel">
+              <input className="field" value={s.platforms[id].paymentLine} onChange={(e) => setPlatform(id, 'paymentLine', e.target.value)} />
+            </Field>
+          </div>
+        ))}
       </Section>
 
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-ok' : 'text-err'}><Bol>{msg.text}</Bol></p>}

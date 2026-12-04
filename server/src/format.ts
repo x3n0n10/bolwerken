@@ -16,6 +16,9 @@ export function formatDate(isoOrDate: string | Date, tz: string): string {
 
 const ymdFmts = new Map<string, Intl.DateTimeFormat>();
 
+// Non-empty parts joined by spaces (names, street lines).
+export const joinWords = (...p: (string | undefined)[]): string => p.filter(Boolean).join(' ');
+
 // YYYY-MM-DD calendar date of an instant in the given timezone.
 export function localDate(iso: string, tz: string): string {
   let f = ymdFmts.get(tz);

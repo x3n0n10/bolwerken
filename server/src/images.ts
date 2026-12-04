@@ -13,28 +13,29 @@ const MISS_TTL_MS = 10 * 60_000;
 export class ThumbnailCache {
   private inflight = new Map<string, Promise<string | null>>();
   private mem = new Map<string, string>(); // insertion order = age; oldest dropped first
-  private misses = new Map<string, number>(); // ean -> expiry; EANs with no image
+  private misses = new Map<string, number>(); // key -> expiry; keys with no image
   private active = 0;
   private waiting: (() => void)[] = [];
   private dirReady = false;
   private dir: string;
-  private api: Pick<BolApi, 'getPrimaryImageUrl'>;
+  private api?: Pick<BolApi, 'getPrimaryImageUrl'>; // resolves an EAN to an image url; unset without bol
   private renderer: Pick<Renderer, 'rasterize'>;
   private fetch: typeof fetch;
 
-  constructor(o: { dir: string; api: Pick<BolApi, 'getPrimaryImageUrl'>; renderer: Pick<Renderer, 'rasterize'>; fetch?: typeof fetch }) {
+  constructor(o: { dir: string; api?: Pick<BolApi, 'getPrimaryImageUrl'>; renderer: Pick<Renderer, 'rasterize'>; fetch?: typeof fetch }) {
     this.dir = o.dir; this.api = o.api; this.renderer = o.renderer; this.fetch = o.fetch ?? fetch;
   }
 
-  get(ean: string): Promise<string | null> {
-    if (!/^\d{8,14}$/.test(ean)) return Promise.resolve(null);
-    const hit = this.mem.get(ean);
+  // key names the cached file; with url given the resolver is skipped
+  get(key: string, url?: string): Promise<string | null> {
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(key)) return Promise.resolve(null);
+    const hit = this.mem.get(key);
     if (hit) return Promise.resolve(hit);
-    if ((this.misses.get(ean) ?? 0) > Date.now()) return Promise.resolve(null);
-    let p = this.inflight.get(ean);
+    if ((this.misses.get(key) ?? 0) > Date.now()) return Promise.resolve(null);
+    let p = this.inflight.get(key);
     if (!p) {
-      p = this.load(ean).finally(() => this.inflight.delete(ean));
-      this.inflight.set(ean, p);
+      p = this.load(key, url).finally(() => this.inflight.delete(key));
+      this.inflight.set(key, p);
     }
     return p;
   }
@@ -45,8 +46,8 @@ export class ThumbnailCache {
     return out;
   }
 
-  private remember(ean: string, uri: string) {
-    this.mem.set(ean, uri);
+  private remember(key: string, uri: string) {
+    this.mem.set(key, uri);
     if (this.mem.size > MEM_CAP) this.mem.delete(this.mem.keys().next().value!);
     return uri;
   }
@@ -61,14 +62,14 @@ export class ThumbnailCache {
     }
   }
 
-  private async load(ean: string): Promise<string | null> {
-    const file = join(this.dir, `${ean}.png`);
-    try { return this.remember(ean, toUri(await readFile(file))); } catch { /* miss */ }
+  private async load(key: string, given?: string): Promise<string | null> {
+    const file = join(this.dir, `${key}.png`);
+    try { return this.remember(key, toUri(await readFile(file))); } catch { /* miss */ }
     return this.limited(async () => {
       try {
-        const url = await this.api.getPrimaryImageUrl(ean);
+        const url = given ?? await this.api?.getPrimaryImageUrl(key);
         if (!url || !/^https?:$/.test(new URL(url).protocol)) {
-          this.misses.set(ean, Date.now() + MISS_TTL_MS);
+          this.misses.set(key, Date.now() + MISS_TTL_MS);
           return null;
         }
         const { body, mime } = await this.download(url);
@@ -76,10 +77,10 @@ export class ThumbnailCache {
         if (!this.dirReady) { await mkdir(this.dir, { recursive: true }); this.dirReady = true; }
         await writeFile(`${file}.tmp`, png);
         await rename(`${file}.tmp`, file);
-        return this.remember(ean, toUri(png));
+        return this.remember(key, toUri(png));
       } catch (e) {
         // message may embed a URL with a signed query string
-        console.error(`thumbnail ${ean} failed:`, String((e as Error).message).replace(/\?\S*/g, '?…'));
+        console.error(`thumbnail ${key} failed:`, String((e as Error).message).replace(/\?\S*/g, '?…'));
         return null;
       }
     });

@@ -1,22 +1,24 @@
-import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Services } from './app.ts';
 import type { AssetCache } from './assets.ts';
-import { invoiceableItems } from './bol/api.ts';
-import type { Snapshot } from './bol/types.ts';
+import { invoiceableItems, type PlatformId, type Snapshot } from './orders.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals } from './money.ts';
 import { fileStem, formatInvoiceNumber } from './numbering.ts';
 import { orderSequence, upsertOrders } from './orderIndex.ts';
+import { platformOf, type Platform } from './platforms.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
-export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'orderSync'>;
+export type InvoiceDeps = { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'snapshots' | 'platforms'>;
 
 export class SnapshotExpiredError extends Error {}
-export class NothingToInvoiceError extends Error {}
+export class NothingToInvoiceError extends Error {
+  platform: PlatformId;
+  constructor(platform: PlatformId) { super(); this.platform = platform; }
+}
 export class SettingsIncompleteError extends Error {}
 export class InvoiceNotFoundError extends Error {}
 export class NoShipmentsError extends Error {}
@@ -24,6 +26,7 @@ export class NoInvoiceRequestError extends Error {}
 export class PdfTooLargeError extends Error {}
 export class InvoiceFileExistsError extends Error {}
 export class InvoiceNumberTakenError extends Error {}
+export class InvoiceNumberChangedError extends Error {}
 export class AlreadyInvoicedError extends Error {
   invoiceNumber: string;
   constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
@@ -47,27 +50,32 @@ export async function readInvoicePdf({ config }: { config: Config }, invoiceNumb
 }
 
 // `assets` overrides the cached font/logo, e.g. for unsaved settings in the sample preview.
-export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
+export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'assets'>, settings: Settings, snapshot: Snapshot, labels: Platform['labels'], invoiceNumber: string, now: Date, preview: boolean, assets: Partial<ReturnType<AssetCache['get']>> = {}) {
   return deps.renderer.renderPdf(renderInvoiceHtml({
     snapshot, settings, ...deps.assets.get(), ...assets,
-    invoiceNumber, invoiceDate: now, tz: deps.config.tz, preview,
+    invoiceNumber, invoiceDate: now, labels, tz: deps.config.tz, preview,
   }));
 }
 
 // The order's position among the year's orders in the index; refusals surface as orderIndex errors.
 async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
-  await deps.orderSync.sync();
-  upsertOrders(deps.db, [{ orderId: snap.orderId, placedAt: snap.orderDate }], deps.config.tz);
-  const { year, sequence } = orderSequence(deps.db, snap.orderId);
+  await platformOf(deps.platforms, snap.platform).index.sync();
+  upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
+  const { year, sequence } = orderSequence(deps.db, snap.platform, snap.orderId);
   return formatInvoiceNumber(format, sequence, year);
 }
 
-export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
+export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ pdf: Buffer; invoiceNumber: string }> {
   const snap = snapshotOrThrow(deps, snapshotId);
-  if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError();
+  if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(deps.db);
-  return renderPdf(deps, settings, snap, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
+  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  return { pdf: await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, true), invoiceNumber };
 }
+
+// compared as file stems: 'F/0001' and 'F-0001' would share one PDF
+const numberTaken = (db: Db, invoiceNumber: string) =>
+  (db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber));
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
 let lock: Promise<unknown> = Promise.resolve();
@@ -77,40 +85,44 @@ const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ invoiceNumber: string }> =>
-  exclusive(() => confirm(deps, snapshotId, now));
+// `shown`: the number the preview showed; undefined (an older client) skips the check
+export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, now = new Date(), shown?: string): Promise<{ invoiceNumber: string }> =>
+  exclusive(() => confirm(deps, snapshotId, now, shown));
 
-async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
+async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date, shown?: string) {
   const { db, config } = deps;
   const snap = snapshotOrThrow(deps, snapshotId);
   const items = invoiceableItems(snap);
-  const existing = findInvoiceByOrder(db, snap.orderId);
+  const existing = findInvoiceByOrder(db, snap.platform, snap.orderId);
   if (existing) throw new AlreadyInvoicedError(existing.invoice_number);
-  if (items.length === 0) throw new NothingToInvoiceError();
+  if (items.length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(db);
   if (![settings.companyName, settings.street, settings.postalCode, settings.city, settings.kvk, settings.btw].every((v) => v.trim()))
     throw new SettingsIncompleteError();
-  const total = invoiceTotals(items).total;
+  const total = invoiceTotals(items, snap.charges).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
-  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.numberFormat);
+  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  if (shown !== undefined && shown !== invoiceNumber) throw new InvoiceNumberChangedError();
+  // before the temp file is written: a temp file of a taken number may be the only copy of that invoice's PDF
+  if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
   const final = join(config.invoicesDir, invoiceFileName(invoiceNumber));
   // e.g. a PDF left from an older format or a reset database: refuse rather than inherit it
   if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
-  const pdf = await renderPdf(deps, settings, snap, invoiceNumber, now, false);
-  const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
+  const pdf = await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, false);
+  // confirms run one at a time, so the name is ours; a stale one from a crash is overwritten
+  const tmp = join(config.invoicesDir, `.tmp-${fileStem(invoiceNumber)}.pdf`);
   let committed = false;
   try {
     await writeFile(tmp, pdf);
     transaction(db, () => {
-      const again = findInvoiceByOrder(db, snap.orderId);
+      const again = findInvoiceByOrder(db, snap.platform, snap.orderId);
       if (again) throw new AlreadyInvoicedError(again.invoice_number);
-      // compared as file stems: 'F/0001' and 'F-0001' would share one PDF
-      if ((db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber)))
-        throw new InvoiceNumberTakenError();
+      // only fires on a cross-process race: exclusive() serialises confirms in this process
+      if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
       const stamp = now.toISOString();
-      const { lastInsertRowid } = db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
-        .run(invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
+      const { lastInsertRowid } = db.prepare('INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)')
+        .run(snap.platform, invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
       // plain INSERT, not upsert: a shipment already tied to another invoice must fail loudly
       const up = db.prepare("INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,'none',NULL,?)");
       for (const sid of snap.shipmentIds) up.run(lastInsertRowid, sid, stamp);

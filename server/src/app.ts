@@ -6,9 +6,8 @@ import type { Db } from './db.ts';
 import { csrfGuard, securityHeaders } from './http/security.ts';
 import { apiErrorHandler } from './http/errors.ts';
 import type { AssetCache } from './assets.ts';
-import type { BolApi } from './bol/api.ts';
-import type { OrderSync } from './orderSync.ts';
-import type { ThumbnailCache } from './images.ts';
+import { PLATFORM_IDS } from './orders.ts';
+import type { Platforms } from './platforms.ts';
 import { invoicesRouter } from './routes/invoices.ts';
 import { ordersRouter } from './routes/orders.ts';
 import { settingsRouter } from './routes/settings.ts';
@@ -18,15 +17,14 @@ import type { Renderer } from './render/browser.ts';
 import type { SnapshotStore } from './snapshots.ts';
 
 export type Services = {
-  api: Pick<BolApi, 'getOrder' | 'listInvoiceRequests'> & UploadDeps['api']; renderer: Pick<Renderer, 'renderPdf' | 'rasterize'>;
-  thumbs: Pick<ThumbnailCache, 'getMany'>; snapshots: SnapshotStore; assets: AssetCache;
-  orderSync: Pick<OrderSync, 'sync'>;
+  api?: UploadDeps['api']; // bol's: open requests and uploads; only with bol configured
+  renderer: Pick<Renderer, 'renderPdf' | 'rasterize'>; snapshots: SnapshotStore; assets: AssetCache; platforms: Platforms;
 };
 export type AppDeps = { config: Config; db: Db } & Services;
 
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export function createApp({ config, db, api, renderer, thumbs, snapshots, assets, orderSync }: AppDeps): Express {
+export function createApp({ config, db, api, renderer, snapshots, assets, platforms }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true); // only reachable through the reverse proxy
@@ -42,9 +40,13 @@ export function createApp({ config, db, api, renderer, thumbs, snapshots, assets
     }
   });
 
-  app.get('/api/config', (_req, res) => { res.json({ readOnly: config.readOnly, demo: config.bolDemo, tz: config.tz }); });
+  app.get('/api/config', (_req, res) => {
+    const enabled = PLATFORM_IDS.flatMap((id) => platforms[id] ? [{ id, uploads: platforms[id].uploads }] : []);
+    res.json({ readOnly: config.readOnly, demo: config.bolDemo, tz: config.tz, platforms: enabled });
+  });
 
-  app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets }), ordersRouter({ db, api, thumbs, snapshots, orderSync }), invoicesRouter({ config, db, renderer, assets, snapshots, orderSync, api }), uploadsRouter({ config, db, api }));
+  app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets, platforms }), ordersRouter({ db, api, snapshots, platforms }), invoicesRouter({ config, db, renderer, assets, snapshots, platforms, api }));
+  if (api) app.use('/api', uploadsRouter({ config, db, api, platforms }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });
   app.use('/api', apiErrorHandler);
 

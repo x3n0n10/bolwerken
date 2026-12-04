@@ -30,9 +30,22 @@ test('miss downloads, rasterizes, writes, returns data URI; then disk hit makes 
   assert.deepEqual(calls, before);
 });
 
-test('invalid EAN -> null, no calls', async () => {
+test('unsafe key is refused', async () => {
   const { calls, cache } = setup();
-  for (const e of ['abc', '1234567', '123456789012345', '../1234567890']) assert.equal(await cache.get(e), null);
+  for (const k of ['../x', '', 'a/b', 'a.b', 'x'.repeat(65)]) assert.equal(await cache.get(k, 'https://example.com/i.jpg'), null);
+  assert.equal(calls.api + calls.fetch, 0);
+});
+
+test('explicit url skips the resolver', async () => {
+  const { dir, calls, cache } = setup();
+  let fetched = '';
+  const c = new ThumbnailCache({ dir, renderer: { rasterize: async () => PNG } as any,
+    fetch: (async (url: any) => { fetched = String(url); return new Response('img', { headers: { 'content-type': 'image/jpeg' } }); }) as any });
+  assert.equal(await c.get('woo-p501', 'https://shop.example.com/a.jpg'), `data:image/png;base64,${PNG.toString('base64')}`);
+  assert.equal(fetched, 'https://shop.example.com/a.jpg');
+  assert.ok(existsSync(join(dir, 'woo-p501.png')));
+  assert.equal(await c.get('woo-p502'), null); // no url and no resolver: no image
+  assert.equal(await cache.get('woo-p503', 'file:///etc/passwd'), null);
   assert.equal(calls.api + calls.fetch, 0);
 });
 

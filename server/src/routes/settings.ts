@@ -7,8 +7,9 @@ import type { Config } from '../config.ts';
 import { getSettings, saveSettings, TEXT_KEYS, transaction, type Db, type Settings } from '../db.ts';
 import { localDate } from '../format.ts';
 import { renderPdf } from '../invoices.ts';
+import { PLATFORM_IDS, type PlatformId } from '../orders.ts';
 import { numberingState, setOffset } from '../orderIndex.ts';
-import { formatInvoiceNumber, validateFormat } from '../numbering.ts';
+import { fileStem, formatInvoiceNumber, validateFormat } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
 import { sampleSnapshot } from '../sampleSnapshot.ts';
 
@@ -21,19 +22,41 @@ const WRITABLE: Record<string, (v: unknown, cur: Settings) => unknown> = {
   extraLines: (v) => Array.isArray(v) && v.length <= 6 && v.every((x) => text(x) !== undefined) ? v.map((x) => text(x)).filter(Boolean) : undefined,
   accentColor: (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : undefined,
   font: (v, cur) => BUNDLED_FONTS.some((f) => f.id === v) || (v === 'custom' && cur.customFontFile) ? v : undefined,
-  numberFormat: (v) => typeof v === 'string' && !validateFormat(v) ? v : undefined,
+  platforms: (v, cur) => {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+    const out = structuredClone(cur.platforms);
+    for (const [key, p] of Object.entries(v)) {
+      const id = key as PlatformId;
+      if (!PLATFORM_IDS.includes(id) || typeof p !== 'object' || p === null) return undefined;
+      const { numberFormat, paymentLine } = p as Record<string, unknown>;
+      if (numberFormat !== undefined) {
+        if (typeof numberFormat !== 'string') return undefined;
+        const error = validateFormat(numberFormat);
+        if (error) throw new Error(error); // the specific message reaches the client
+        out[id].numberFormat = numberFormat;
+      }
+      if (paymentLine !== undefined) { const t = text(paymentLine); if (t === undefined) return undefined; out[id].paymentLine = t; }
+    }
+    return out;
+  },
 };
 
-function parsePatch(body: unknown, cur: Settings): { patch: Partial<Settings> } | { error: string } {
+function parsePatch(body: unknown, cur: Settings, enabled: PlatformId[]): { patch: Partial<Settings> } | { error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return { error: 'Ongeldig verzoek' };
   const b = body as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const [k, check] of Object.entries(WRITABLE)) {
     if (b[k] === undefined) continue;
-    const v = check(b[k], cur);
-    if (v === undefined) return { error: k === 'numberFormat' ? (validateFormat(String(b[k])) ?? 'Ongeldig nummerformaat') : `Ongeldige waarde voor ${k}` };
+    let v: unknown;
+    try { v = check(b[k], cur); } catch (e) { return { error: (e as Error).message }; }
+    if (v === undefined) return { error: `Ongeldige waarde voor ${k}` };
     patch[k] = v;
   }
+  // only enabled platforms number invoices, and only an edit of the formats is checked: a saved clash must not block other settings
+  const platforms = patch.platforms as Settings['platforms'] | undefined;
+  // compared as file stems: '{YYYY}/{NUMBER:4}' and '{YYYY}-{NUMBER:4}' would share PDF names
+  const formats = platforms ? enabled.map((id) => fileStem(platforms[id].numberFormat)) : [];
+  if (new Set(formats).size < formats.length) return { error: 'Elk platform heeft een eigen nummerformaat nodig' };
   return { patch: patch as Partial<Settings> };
 }
 
@@ -47,9 +70,10 @@ const LOGO_TYPES: Record<string, (b: Buffer) => boolean> = {
 const FONT_MAGIC = new Map([['wOF2', 'woff2'], ['OTTO', 'otf'], ['\0\x01\0\0', 'ttf']]);
 const FONTS = BUNDLED_FONTS.map(({ id, label }) => ({ id, label }));
 
-export function settingsRouter({ config, db, renderer, assets }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets'>): Router {
+export function settingsRouter({ config, db, renderer, assets, platforms }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'platforms'>): Router {
   const r = Router();
-  const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: numberingState(db) });
+  const enabled = PLATFORM_IDS.filter((id) => platforms[id]);
+  const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: Object.fromEntries(PLATFORM_IDS.map((id) => [id, numberingState(db, id)])) as Record<PlatformId, ReturnType<typeof numberingState>> });
   // what the 100th order of this year would be numbered
   const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
   const bad = (res: express.Response, error: string) => { res.status(400).json({ error }); };
@@ -68,10 +92,12 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
 
   r.put('/settings', (req, res) => {
     const cur = getSettings(db);
-    const p = parsePatch(req.body, cur);
+    const p = parsePatch(req.body, cur, enabled);
     if ('error' in p) return bad(res, p.error);
     const ob = (req.body as Record<string, unknown>).ordersBefore;
-    const { offsetYear } = numberingState(db);
+    const platform = (req.body as Record<string, unknown>).platform as PlatformId;
+    if (ob !== undefined && !PLATFORM_IDS.includes(platform)) return bad(res, 'Ongeldig platform');
+    const { offsetYear } = ob === undefined ? { offsetYear: null } : numberingState(db, platform);
     if (ob !== undefined) {
       if (offsetYear === null) return bad(res, 'Er hoeft nu geen aantal ingevuld te worden');
       if ((req.body as Record<string, unknown>).offsetYear !== offsetYear) return void res.status(409).json({ error: 'Het aantal bestellingen hoort bij een ander jaar; laad de pagina opnieuw' });
@@ -79,7 +105,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     }
     transaction(db, () => {
       saveSettings(db, p.patch);
-      if (ob !== undefined && offsetYear !== null) setOffset(db, offsetYear, ob as number);
+      if (ob !== undefined && offsetYear !== null) setOffset(db, platform, offsetYear, ob as number);
     });
     assets.invalidate();
     res.json(view());
@@ -121,11 +147,11 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
 
   r.post('/settings/sample-preview', async (req, res) => {
     const cur = getSettings(db);
-    const p = parsePatch(req.body, cur);
+    const p = parsePatch(req.body, cur, enabled);
     if ('error' in p) return bad(res, p.error);
     const settings = { ...cur, ...p.patch };
-    const snapshot = sampleSnapshot();
-    const pdf = await renderPdf({ config, renderer, assets }, settings, snapshot, example(settings.numberFormat), new Date(), true, { fontCss: fontFaceCss(settings, config.dataDir) });
+    const id = enabled[0]; // the first enabled platform stands for all in the preview
+    const pdf = await renderPdf({ config, renderer, assets }, settings, sampleSnapshot(id), platforms[id]!.labels, example(settings.platforms[id].numberFormat), new Date(), true, { fontCss: fontFaceCss(settings, config.dataDir) });
     res.type('application/pdf').set('Cache-Control', 'no-store').send(pdf);
   });
   return r;

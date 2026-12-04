@@ -1,4 +1,6 @@
 import { matchPath } from 'react-router-dom';
+import type { PlatformId } from '../../server/src/orders.ts';
+import { normalizeWooOrderId } from '../../server/src/woo/id.ts';
 
 export type Tab = 'start' | 'historie' | 'instellingen';
 export type RouteMeta = {
@@ -12,15 +14,16 @@ export type RouteMeta = {
 
 export const ROUTES = [
   { path: '/', tab: 'start', level: 0, hero: true },
-  { path: '/bestelling/:orderId', tab: 'start', level: 1, wide: true, parent: { label: 'Start', to: () => '/' } },
-  { path: '/bestelling/:orderId/voorbeeld', tab: 'start', level: 2, parent: { label: 'Bestelling', to: (p) => orderPath(p.orderId!) } },
+  { path: '/bestelling/:platform/:orderId', tab: 'start', level: 1, wide: true, parent: { label: 'Start', to: () => '/' } },
+  { path: '/bestelling/:platform/:orderId/voorbeeld', tab: 'start', level: 2, parent: { label: 'Bestelling', to: (p) => orderPath(p.platform as PlatformId, p.orderId!) } },
   { path: '/factuur/:number', tab: 'historie', level: 3, parent: { label: 'Historie', to: () => '/historie' } },
   { path: '/historie', tab: 'historie', level: 0 },
   { path: '/instellingen', tab: 'instellingen', level: 0 },
 ] as const satisfies readonly RouteMeta[];
 
-export const orderPath = (id: string) => `/bestelling/${encodeURIComponent(id)}`;
-export const previewPath = (id: string, snapshotId: string) => `${orderPath(id)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`;
+// Woo numbers are often typed as #1234; the route reads better without the #.
+export const orderPath = (platform: PlatformId, id: string) => `/bestelling/${platform}/${encodeURIComponent(platform === 'woo' ? normalizeWooOrderId(id) ?? id.trim() : id)}`;
+export const previewPath = (platform: PlatformId, id: string, snapshotId: string) => `${orderPath(platform, id)}/voorbeeld?s=${encodeURIComponent(snapshotId)}`;
 export const invoicePath = (number: string) => `/factuur/${encodeURIComponent(number)}`;
 
 export const TABS: { tab: Tab; label: string; to: string }[] = [

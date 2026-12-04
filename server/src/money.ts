@@ -27,6 +27,13 @@ export function shownUnitPrice(i: Item): Cents {
 
 export const DISCOUNT_LABEL = 'incl. korting';
 
+export const isOutsideVat = (c: { outsideVat?: true }): boolean => !!c.outsideVat;
+
 // Totals of what gets invoiced; the stored total and the template both use this.
-export const invoiceTotals = (items: Item[]) =>
-  computeTotals(items.map((i) => ({ quantity: 1, unitPrice: shippedLineTotal(i) })));
+// `charges` are order-level lines incl. VAT (shipping, fees; negative = refund). subtotal and vat cover the
+// items and the charges in the VAT base; outsideVat charges are added after, so `total` is what the customer paid.
+export function invoiceTotals(items: Item[], charges: { amount: Cents; outsideVat?: true }[] = []) {
+  const base = computeTotals([...items.map((i) => shippedLineTotal(i)), ...charges.filter((c) => !isOutsideVat(c)).map((c) => c.amount)].map((unitPrice) => ({ quantity: 1, unitPrice })));
+  const outside = charges.filter(isOutsideVat).reduce((s, c) => s + c.amount, 0);
+  return { subtotal: base.subtotal, vat: base.vat, total: base.total + outside };
+}

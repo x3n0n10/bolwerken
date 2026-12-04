@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BolApi, invoiceableItems, latestShipDate } from '../src/bol/api.ts';
+import { BolApi } from '../src/bol/api.ts';
+import { invoiceableItems, latestShipDate } from '../src/orders.ts';
 import type { BolClient } from '../src/bol/client.ts';
 
 import { fx } from './fixtures.ts';
@@ -31,7 +32,7 @@ test('single order maps item, customer, shipmentIds', async () => {
     'GET /retailer/shipments': { shipments: [{ shipmentId: 'S1', shipmentDateTime: '2026-11-02T08:00:00+01:00', shipmentItems: [{ orderItemId: 'OI1' }] }] } });
   const o = await api.getOrder('1000001');
   assert.equal(o.items.length, 1);
-  assert.deepEqual(o.items[0], { orderItemId: 'OI1', ean: '8712345678901', title: 'Voorbeeld product', unitPrice: 1299, totalPrice: 2398,
+  assert.deepEqual(o.items[0], { orderItemId: 'OI1', code: '8712345678901', title: 'Voorbeeld product', unitPrice: 1299, totalPrice: 2398,
     quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-11-02' });
   assert.deepEqual(o.customer, { name: 'Jan Jansen', street: 'Voorbeeldstraat 12 A', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' });
   assert.deepEqual(o.shipmentIds, ['S1']);
@@ -105,7 +106,7 @@ test('item split over shipments gets the latest date; missing product tolerated'
     { shipmentId: 'S2', shipmentDateTime: '2026-11-03T12:00:00Z', shipmentItems: [{ orderItemId: 'OI1' }] }] } });
   const i = (await api.getOrder('1000001')).items[0]!;
   assert.equal(i.shipDate, '2026-11-09');
-  assert.equal(i.ean, '');
+  assert.equal(i.code, '');
 });
 
 test('getPrimaryImageUrl: url or null', async () => {
