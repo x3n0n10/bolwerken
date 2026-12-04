@@ -62,7 +62,7 @@ async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: strin
   await platformOf(deps.platforms, snap.platform).index.sync();
   upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
   const { year, sequence } = orderSequence(deps.db, snap.platform, snap.orderId);
-  return formatInvoiceNumber(format, sequence, year);
+  return formatInvoiceNumber(format, sequence, `${year}-01-01`); // shortcut: Jan 1 until Task 2 returns the order day
 }
 
 export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ pdf: Buffer; invoiceNumber: string }> {
