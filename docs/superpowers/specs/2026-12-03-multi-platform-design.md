@@ -151,9 +151,10 @@ room for more platforms fit naturally, and most of it is moving existing code.
   cancelled items are.
 - Shipping: one extra line with shipping total plus shipping tax; hidden when it
   is €0. Its label is the shop's shipping method (`shipping_lines[].method_title`,
-  e.g. "DHL (onverzekerd)"), falling back to "Verzendkosten". Shipping amounts
-  are taken as including 21% VAT, also when the shop records no shipping tax
-  (decided by the user 2026-12-04).
+  e.g. "DHL (onverzekerd)"), falling back to "Verzendkosten". On the invoice the
+  shipping line sits in the totals block below the VAT line, outside the VAT
+  calculation: subtotal and VAT cover the products (and any refund line) only,
+  and the grand total adds shipping (decided by the user 2026-12-04).
 - Payment line: the Woo payment line setting may contain `{METHOD}`, replaced by
   the order's payment method (`payment_method_title`, e.g. "iDEAL"). The Woo
   default becomes `Betaald via {METHOD}`; without a method title it reads

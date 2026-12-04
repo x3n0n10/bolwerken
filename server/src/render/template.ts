@@ -2,7 +2,7 @@ import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, PlatformId, Snapshot } from '../orders.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
-import { chargeRows } from '../invoiceLines.ts';
+import { chargeRows, outsideRows } from '../invoiceLines.ts';
 import { invoiceableItems, latestShipDate } from '../orders.ts';
 
 export interface InvoiceInput {
@@ -54,6 +54,7 @@ const totals = (i: InvoiceInput, items: OrderItem[]) => {
   const t = invoiceTotals(items, i.snapshot.charges);
   return `<table class="totals"><tr><td>Subtotaal (excl. btw)</td><td class="n">${formatEuro(t.subtotal)}</td></tr>` +
     `<tr><td>Btw ${VAT_PERCENT}%</td><td class="n">${formatEuro(t.vat)}</td></tr>` +
+    outsideRows(i.snapshot.charges, (label, amount) => `<tr><td>${esc(label)}</td><td class="n">${amount}</td></tr>`) +
     `<tr class="grand"><td>Totaal (incl. btw)</td><td class="n">${formatEuro(t.total)}</td></tr></table>`;
 };
 

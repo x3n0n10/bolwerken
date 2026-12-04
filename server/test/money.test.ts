@@ -44,3 +44,8 @@ test('charges count toward total and VAT', () => {
   assert.deepEqual(invoiceTotals([item], [{ amount: 495 }]), { total: 2990, vat: 519, subtotal: 2471 });
   assert.equal(invoiceTotals([item], [{ amount: -500 }]).total, 1995);
 });
+
+test('outsideVat charges are added after the VAT base', () => {
+  const item = { quantity: 1, quantityShipped: 1, unitPrice: 2795, totalPrice: 2795 };
+  assert.deepEqual(invoiceTotals([item], [{ amount: 595, outsideVat: true }]), { subtotal: 2310, vat: 485, total: 3390 });
+});

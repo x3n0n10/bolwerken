@@ -95,7 +95,7 @@ export class WooApi {
       throw new WooError(422, 'Het totaal van deze bestelling klopt niet met de regels; bolwerken kan deze bestelling nog niet factureren');
     }
     const methods = (o.shipping_lines ?? []).map((l) => decode(l.method_title)).filter(Boolean).join(', ');
-    if (shipping > 0) charges.push({ label: methods || 'Verzendkosten', amount: shipping });
+    if (shipping > 0) charges.push({ label: methods || 'Verzendkosten', amount: shipping, outsideVat: true });
     // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
     // become a negative line, units refunded for less than their value a positive correction.
     const totalRefunded = (o.refunds ?? []).reduce((s, r) => s + Math.abs(cents(r.total)), 0);

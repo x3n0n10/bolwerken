@@ -34,7 +34,7 @@ test('maps a paid order with shipping', async () => {
     quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-24',
     image: { key: 'woo-p501', url: 'https://shop.example.com/wp-content/uploads/voorbeeld.jpg' } }]);
   assert.deepEqual(o.customer, { name: 'Jan Jansen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 12 A', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' });
-  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true }]);
   assert.deepEqual(o.shipmentIds, []);
   const variation = { ...fx('woo-order'), line_items: [{ ...fx('woo-order').line_items[0], variation_id: 777 }] };
   assert.equal((await fake({ '/orders/1234': variation }).api.getOrder('1234')).items[0].image?.key, 'woo-v777');
@@ -49,7 +49,7 @@ test('refunded item is left off and an amount-only refund becomes a line', async
   assert.equal(a.quantityShipped, 1);
   assert.equal(a.quantityCancelled, 1);
   assert.equal(o.items.find((i) => i.orderItemId === '112')!.quantityShipped, 1);
-  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Terugbetaling', amount: -200 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true }, { label: 'Terugbetaling', amount: -200 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 2495 - 200);
 });
 
@@ -59,7 +59,7 @@ test('a unit refunded below its value becomes a positive correction', async () =
   const { api } = fake({ '/orders/1235': order, '/orders/1235/refunds': [refund] });
   const o = await api.getOrder('1235');
   assert.equal(o.items.find((i) => i.orderItemId === '111')!.quantityShipped, 1);
-  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Correctie terugbetaling', amount: 1000 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true }, { label: 'Correctie terugbetaling', amount: 1000 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 1495);
 });
 
@@ -79,7 +79,7 @@ test('a shipping-only refund becomes a refund line equal to the shipping', async
   const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
   const o = await api.getOrder('1234');
   assert.equal(o.items[0].quantityShipped, 3);
-  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Terugbetaling', amount: -495 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true }, { label: 'Terugbetaling', amount: -495 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980 - 495);
 });
 

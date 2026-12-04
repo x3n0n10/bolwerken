@@ -99,6 +99,14 @@ test('charge rows follow the items', () => {
   assert.ok(last >= 0 && charge > last);
   assert.ok(h.includes(`<td class="n">${formatEuro(2000 + 495)}</td>`));
 });
+test('outsideVat charge is a totals row after Btw, not an items row, and counts in the grand total', () => {
+  const h = render({ snapshot: { charges: [{ label: 'DHL (onverzekerd)', amount: 595, outsideVat: true }] } });
+  const [items, totals] = h.split('<table class="totals">');
+  assert.ok(!items.includes('DHL'));
+  assert.ok(totals.indexOf('Btw') >= 0 && totals.indexOf('DHL (onverzekerd)') > totals.indexOf('Btw'));
+  assert.ok(totals.indexOf('DHL (onverzekerd)') < totals.indexOf('class="grand"'));
+  assert.ok(totals.includes(formatEuro(2000 + 595)));
+});
 test('labels come from the platform', () => {
   const h = render({ labels: { order: 'Bestelnummer webshop', code: 'Artikelcode' } });
   assert.ok(h.includes('Bestelnummer webshop') && h.includes('Artikelcode') && !h.includes('Bestelnummer bol'));

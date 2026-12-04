@@ -12,7 +12,8 @@ export interface OrderItem { orderItemId: string; code: string; title: string; u
 export interface OrderData { orderId: string; platform: PlatformId; orderDate: string;
   rankedAt: string /* ISO; the numbering rank time (bol: placed time) */; customer: Customer;
   items: OrderItem[]; paymentMethod?: string /* as the shop names it, e.g. iDEAL; fills {METHOD} in the payment line */;
-  charges: { label: string; amount: Cents /* incl. VAT; negative = refund */ }[]; shipmentIds: string[] }
+  charges: { label: string; amount: Cents /* incl. VAT; negative = refund */;
+    outsideVat?: true /* charge shown below the VAT line, outside the VAT base */ }[]; shipmentIds: string[] }
 export interface Snapshot extends OrderData { id: string; createdAt: number;
   thumbnails: Record<string /* orderItemId */, string /* data URI */> }
 
