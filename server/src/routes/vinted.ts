@@ -4,7 +4,7 @@ import { localDate } from '../format.ts';
 import type { OrderData } from '../orders.ts';
 import { VINTED_ORDER_ID_RE } from '../vinted/platform.ts';
 
-type Form = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; totalPrice: number }[];
+export type VintedForm = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; totalPrice: number }[];
   shipping: number; paymentMethod?: string };
 
 class Invalid extends Error {}
@@ -17,7 +17,7 @@ const cents = (v: unknown, what: string, min: number): number => {
   return v as number;
 };
 
-function parse(body: any, today: string): Form { // eslint-disable-line @typescript-eslint/no-explicit-any
+function parse(body: any, today: string): VintedForm { // eslint-disable-line @typescript-eslint/no-explicit-any
   const orderId = String(body?.orderId ?? '').trim();
   if (!VINTED_ORDER_ID_RE.test(orderId)) throw new Invalid('Bestelnummer is ongeldig');
   const orderDate = body?.orderDate;
@@ -39,7 +39,7 @@ function parse(body: any, today: string): Form { // eslint-disable-line @typescr
     ...(typeof pm === 'string' && pm.trim() ? { paymentMethod: pm.trim().slice(0, 100) } : {}) };
 }
 
-const toOrder = (f: Form): OrderData => ({
+const toOrder = (f: VintedForm): OrderData => ({
   orderId: f.orderId, platform: 'vinted', orderDate: `${f.orderDate}T12:00:00Z`, rankedAt: `${f.orderDate}T12:00:00Z`, customer: f.customer,
   items: f.items.map((i, n) => ({ orderItemId: String(n), code: '', title: i.title, unitPrice: Math.round(i.totalPrice / i.quantity), totalPrice: i.totalPrice,
     quantity: i.quantity, quantityShipped: i.quantity, quantityCancelled: 0, shipDate: f.orderDate })),

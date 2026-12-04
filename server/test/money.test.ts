@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice } from '../src/money.ts';
+import { parseEuro, computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice } from '../src/money.ts';
 import { formatEuro, formatDate, localDate } from '../src/format.ts';
 
 test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', () => {
@@ -48,4 +48,12 @@ test('charges count toward total and VAT', () => {
 test('outsideVat charges are added after the VAT base', () => {
   const item = { quantity: 1, quantityShipped: 1, unitPrice: 2795, totalPrice: 2795 };
   assert.deepEqual(invoiceTotals([item], [{ amount: 595, outsideVat: true }]), { subtotal: 2310, vat: 485, total: 3390 });
+});
+
+test('parseEuro: comma or dot decimals to cents, junk to null', () => {
+  assert.equal(parseEuro('12,50'), 1250);
+  assert.equal(parseEuro('12.50'), 1250);
+  assert.equal(parseEuro(' 12 '), 1200);
+  assert.equal(parseEuro('0,5'), 50);
+  for (const bad of ['', 'abc', '-1', '1,234', '1,']) assert.equal(parseEuro(bad), null);
 });

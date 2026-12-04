@@ -37,3 +37,9 @@ export function invoiceTotals(items: Item[], charges: { amount: Cents; outsideVa
   const outside = charges.filter(isOutsideVat).reduce((s, c) => s + c.amount, 0);
   return { subtotal: base.subtotal, vat: base.vat, total: base.total + outside };
 }
+
+// Typed euro amount ('12,50' or '12.50') to cents; null when it is not a plain non-negative amount.
+export function parseEuro(input: string): Cents | null {
+  const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(input.trim());
+  return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
+}

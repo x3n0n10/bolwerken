@@ -3,6 +3,7 @@ import type { PlatformId, Snapshot } from '../../server/src/orders.ts';
 import type { InvoiceRequest } from '../../server/src/bol/types.ts';
 import { normalizeOrderId } from '../../server/src/bol/api.ts';
 import type { aggregate, listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
+import type { VintedForm } from '../../server/src/routes/vinted.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -39,6 +40,8 @@ const num = encodeURIComponent;
 export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Er ging iets mis');
 
 export const getConfig = () => json<Config>('/config');
+export type { VintedForm } from '../../server/src/routes/vinted.ts';
+export const postVintedOrder = (form: VintedForm) => json<{ orderId: string }>('/vinted/orders', post(form));
 export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenRequest[]>(`/requests${refresh ? '?refresh=1' : ''}`, { signal });
 // The server normalises per platform (e.g. Woo's #1234); the client only drops whitespace.
 export const getOrder = (platform: PlatformId, id: string, signal?: AbortSignal) =>

@@ -1,4 +1,4 @@
-// Dev-only fake backend for browser checks: real app and renderer, fixture-backed bol and WooCommerce. Never shipped.
+// Dev-only fake backend for browser checks: real app and renderer, fixture-backed bol and WooCommerce, plus manual Vinted. Never shipped.
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import { WooApi } from '../src/woo/api.ts';
 import type { WooClient } from '../src/woo/client.ts';
 import { WooError } from '../src/woo/client.ts';
 import { createWooPlatform } from '../src/woo/platform.ts';
+import { createVintedPlatform } from '../src/vinted/platform.ts';
 import { fx } from './fixtures.ts';
 
 const orders: Record<string, string> = { '1000001': 'order-single', '1000002': 'order-business', '1000003': 'order-partial' };
@@ -57,5 +58,5 @@ const bol = createBolPlatform({ db, api, thumbs: { getMany: async () => ({}) }, 
 bol.index.start();
 const woo = createWooPlatform({ db, api: new WooApi(wooClient, config.tz), thumbs: { get: async () => null }, tz: config.tz });
 woo.index.start();
-createApp({ config, db, api, renderer, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), platforms: { bol, woo } })
+createApp({ config, db, api, renderer, snapshots: new SnapshotStore(), assets: new AssetCache(db, dir), platforms: { bol, woo, vinted: createVintedPlatform({ db }) } })
   .listen(config.port, () => console.log(`dev server on ${config.port}`));

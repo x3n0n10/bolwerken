@@ -6,6 +6,7 @@ import type { Root } from './appearance.ts';
 export const PLATFORMS: { id: PlatformId; label: string; letter: string; badge: string; placeholder: string }[] = [
   { id: 'bol', label: 'bol', letter: 'B', badge: 'bg-bol/15 text-bol', placeholder: 'Bestelnummer' },
   { id: 'woo', label: 'Woo', letter: 'W', badge: 'bg-woo/15 text-woo', placeholder: 'Bestelnummer (#1234)' },
+  { id: 'vinted', label: 'Vinted', letter: 'V', badge: 'bg-vinted/15 text-vinted', placeholder: 'Bestelnummer Vinted' },
 ];
 const KEY = 'platform';
 

@@ -12,6 +12,7 @@ import { normalizeOrderId } from '../../../server/src/bol/api.ts';
 import { waitingHint } from '../hint.ts';
 import { Hero } from '../components/Shell.tsx';
 import { Bol } from '../components/Bol.tsx';
+import { VintedForm } from '../components/VintedForm.tsx';
 
 const STATUS: Record<string, [string, string]> = { OPEN: ['Open', 'bg-tint/10 text-tint'], UPLOAD_ERROR: ['Uploadfout', 'bg-err/15 text-err'] };
 
@@ -47,15 +48,16 @@ export default function Home() {
               value={platform} onChange={choose} track="border border-white/30 bg-white/15" selected="bg-white text-hero-1" />
           </div>
         )}
-        <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(platform, id), { viewTransition: true }); }}>
+        {platform !== 'vinted' && <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(platform, id), { viewTransition: true }); }}>
           <label htmlFor="order" className="sr-only">Bestelnummer</label>
           <input id="order" inputMode="text" autoCapitalize="characters" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)}
             className="min-h-[44px] min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/75 focus:outline-none" placeholder={PLATFORMS.find((p) => p.id === platform)!.placeholder} />
           <button className="min-h-[44px] rounded-full bg-white px-5 font-semibold text-hero-1 disabled:opacity-60" disabled={!id}>Open</button>
-        </form>
+        </form>}
       </Hero>
 
       <div className="relative -mt-6 min-h-6 rounded-t-[28px] bg-bg">
+        {platform === 'vinted' && <VintedForm />}
         {uploads && <section className="page space-y-3 pt-5">
           <div className="flex items-center justify-between">
             <h2 className="eyebrow">Open factuurverzoeken</h2>
