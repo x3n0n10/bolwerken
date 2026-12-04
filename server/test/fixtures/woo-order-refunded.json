@@ -1,0 +1,16 @@
+{"id":1235,"parent_id":0,"number":"1235","status":"completed","currency":"EUR","prices_include_tax":true,
+ "date_created":"2026-11-21T11:00:00","date_created_gmt":"2026-11-21T10:00:00",
+ "date_modified":"2026-11-25T09:00:00","date_modified_gmt":"2026-11-25T08:00:00",
+ "date_paid":"2026-11-21T11:01:00","date_paid_gmt":"2026-11-21T10:01:00",
+ "date_completed":"2026-11-23T12:00:00","date_completed_gmt":"2026-11-23T11:00:00",
+ "discount_total":"0.00","discount_tax":"0.00","shipping_total":"4.09","shipping_tax":"0.86","cart_tax":"10.83","total":"67.35","total_tax":"11.69",
+ "billing":{"first_name":"Piet","last_name":"de Vries","company":"","address_1":"Dorpsweg 3","address_2":"","city":"Utrecht","state":"","postcode":"3511 AA","country":"NL","email":"piet@example.com","phone":""},
+ "shipping":{"first_name":"Piet","last_name":"de Vries","company":"","address_1":"Dorpsweg 3","address_2":"","city":"Utrecht","state":"","postcode":"3511 AA","country":"NL","phone":""},
+ "payment_method":"ideal","payment_method_title":"iDEAL","transaction_id":"tr_example2",
+ "line_items":[
+  {"id":111,"name":"Voorbeeld product","product_id":501,"variation_id":0,"quantity":2,"tax_class":"","subtotal":"41.24","subtotal_tax":"8.66","total":"41.24","total_tax":"8.66","taxes":[{"id":1,"total":"8.66","subtotal":"8.66"}],"meta_data":[],"sku":"VB-001","global_unique_id":"","price":20.62,"image":{"id":601,"src":"https://shop.example.com/wp-content/uploads/voorbeeld.jpg"},"parent_name":null},
+  {"id":112,"name":"Ander product","product_id":502,"variation_id":0,"quantity":1,"tax_class":"","subtotal":"10.33","subtotal_tax":"2.17","total":"10.33","total_tax":"2.17","taxes":[{"id":1,"total":"2.17","subtotal":"2.17"}],"meta_data":[],"sku":"VB-002","global_unique_id":"8712345678902","price":10.33,"image":{"id":602,"src":"https://shop.example.com/wp-content/uploads/ander.jpg"},"parent_name":null}],
+ "tax_lines":[{"id":211,"rate_code":"NL-BTW-1","rate_id":1,"label":"BTW","compound":false,"tax_total":"10.83","shipping_tax_total":"0.86","rate_percent":21}],
+ "shipping_lines":[{"id":311,"method_title":"PostNL","method_id":"flat_rate","instance_id":"1","total":"4.09","total_tax":"0.86","taxes":[{"id":1,"total":"0.86","subtotal":""}],"meta_data":[]}],
+ "fee_lines":[],"coupon_lines":[],
+ "refunds":[{"id":902,"reason":"Coulance","total":"-2.00"},{"id":901,"reason":"Retour","total":"-24.95"}]}

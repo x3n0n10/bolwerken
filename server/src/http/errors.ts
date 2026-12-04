@@ -3,6 +3,7 @@ import { BolError, BolNotFoundError, isBolClientError, ReadOnlyError } from '../
 import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, InvoiceNumberTakenError, NoInvoiceRequestError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
 import { IndexNotReadyError, OffsetMissingError, OrderTooOldError } from '../orderIndex.ts';
 import { PlatformDisabledError } from '../platforms.ts';
+import { WooError } from '../woo/client.ts';
 
 // Maps domain errors to Dutch JSON; mounted after the routes in app.ts.
 export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
@@ -16,6 +17,7 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof BolNotFoundError) return send(404, 'Bestelling niet gevonden of ouder dan 3 maanden');
   // 4xx: bol's own (already cleaned) reason helps the user; 5xx/network: generic
   if (e instanceof BolError) return send(502, isBolClientError(e) ? e.message : 'bol is niet bereikbaar of gaf een fout');
+  if (e instanceof WooError) return send(e.status, e.message);
   if (e instanceof SnapshotExpiredError) return send(410, 'Deze bestelling is verlopen, laad hem opnieuw');
   if (e instanceof AlreadyInvoicedError) return send(409, 'Deze bestelling heeft al een factuur', { invoiceNumber: e.invoiceNumber });
   if (e instanceof InvoiceFileExistsError) return send(409, 'Er staat al een PDF met dit factuurnummer in de map met facturen; pas het nummerformaat aan bij Instellingen');

@@ -1,4 +1,4 @@
-import { localDate } from '../format.ts';
+import { joinWords, localDate } from '../format.ts';
 import type { BolClient } from './client.ts';
 import type { InvoiceRequest } from './types.ts';
 import type { Customer, OrderData, OrderItem } from '../orders.ts';
@@ -20,13 +20,11 @@ export const normalizeOrderId = (s: string): string => s.replace(/\s+/g, '');
 const extremeIso = (dates: string[], dir: 1 | -1): string | undefined =>
   dates.reduce<string | undefined>((m, d) => (m === undefined || (Date.parse(d) - Date.parse(m)) * dir > 0 ? d : m), undefined);
 
-const join = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ');
-
 function toCustomer(o: RawOrder): Customer {
   const p = o.billingDetails ?? o.shipmentDetails ?? {};
   const c: Customer = {
-    name: join(p.firstName, p.surname),
-    street: join(p.streetName, p.houseNumber, p.houseNumberExtension),
+    name: joinWords(p.firstName, p.surname),
+    street: joinWords(p.streetName, p.houseNumber, p.houseNumberExtension),
     postalCode: p.zipCode ?? '', city: p.city ?? '', countryCode: p.countryCode ?? '',
   };
   if (p.company) c.company = p.company;

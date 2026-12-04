@@ -1,0 +1,101 @@
+import { normalizeOrderId } from '../bol/api.ts';
+import { joinWords, localDate } from '../format.ts';
+import { shippedLineTotal } from '../money.ts';
+import type { Cents } from '../money.ts';
+import type { Customer, OrderData, OrderItem } from '../orders.ts';
+import { WooError } from './client.ts';
+import type { WooClient } from './client.ts';
+
+// All WooCommerce REST v3 field names live in this file. Amounts are decimal strings incl. or excl. VAT as named.
+type Address = { first_name?: string; last_name?: string; company?: string; address_1?: string; address_2?: string;
+  postcode?: string; city?: string; country?: string };
+type RawLine = { id: number; name: string; quantity: number; sku?: string; global_unique_id?: string; total: string; total_tax: string };
+type RawOrder = { id: number; number: string; status: string; date_created_gmt: string; date_paid_gmt: string | null;
+  date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
+  fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
+type RawRefund = { line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
+
+const PAID_STATUSES = ['processing', 'completed', 'refunded'];
+const isPaid = (o: { status: string; date_paid_gmt: string | null }) => !!o.date_paid_gmt && PAID_STATUSES.includes(o.status);
+// Woo's `_gmt` fields carry no zone
+const gmt = (s: string) => `${s}Z`;
+
+// Sum of decimal strings in cents, rounded once.
+function cents(...amounts: string[]): Cents {
+  const c = Math.round(amounts.reduce((s, a) => s + Number(a), 0) * 100);
+  if (!Number.isFinite(c)) throw new WooError(502, 'De webshop gaf een onverwacht bedrag');
+  return c;
+}
+
+export function normalizeWooOrderId(input: string): string | null {
+  const s = normalizeOrderId(input).replace(/^#/, '');
+  return /^\d{1,10}$/.test(s) ? s : null;
+}
+
+function toCustomer(b: Address = {}): Customer {
+  const c: Customer = { name: joinWords(b.first_name, b.last_name), street: joinWords(b.address_1, b.address_2),
+    postalCode: b.postcode ?? '', city: b.city ?? '', countryCode: b.country ?? '' };
+  if (b.company) c.company = b.company;
+  return c;
+}
+
+export class WooApi {
+  #c: WooClient;
+  #tz: string;
+  constructor(client: WooClient, tz: string) { this.#c = client; this.#tz = tz; }
+
+  async getOrder(id: string): Promise<OrderData> {
+    const { json: o } = await this.#c.getJson<RawOrder>(`/orders/${encodeURIComponent(id)}`);
+    if (o.number !== id) throw new WooError(409, 'Dit bestelnummer hoort bij een andere bestelling in de webshop');
+    if (!isPaid(o)) throw new WooError(409, 'Deze bestelling is nog niet betaald');
+    if (o.fee_lines?.length || o.coupon_lines?.length) {
+      throw new WooError(422, 'Deze bestelling heeft extra kosten of een kortingscode; die kan bolwerken nog niet op een factuur zetten');
+    }
+
+    const refunded = new Map<string, number>(); // line id -> refunded units
+    if (o.refunds?.length) {
+      const { json: refunds } = await this.#c.getJson<RawRefund[]>(`/orders/${encodeURIComponent(id)}/refunds`);
+      for (const line of refunds.flatMap((r) => r.line_items ?? [])) {
+        const lineId = line.meta_data?.find((m) => m.key === '_refunded_item_id')?.value;
+        if (lineId !== undefined) refunded.set(String(lineId), (refunded.get(String(lineId)) ?? 0) + Math.abs(line.quantity));
+      }
+    }
+
+    let removedItemValue = 0;
+    const shipDate = o.date_completed_gmt ? localDate(gmt(o.date_completed_gmt), this.#tz) : undefined;
+    const items = o.line_items.map((l) => {
+      const totalPrice = cents(l.total, l.total_tax);
+      const gone = Math.min(refunded.get(String(l.id)) ?? 0, l.quantity);
+      const item: OrderItem = { orderItemId: String(l.id), code: l.global_unique_id || l.sku || '', title: l.name,
+        unitPrice: Math.round(totalPrice / l.quantity), totalPrice, quantity: l.quantity,
+        quantityShipped: l.quantity - gone, quantityCancelled: gone };
+      if (shipDate) item.shipDate = shipDate;
+      removedItemValue += shippedLineTotal({ ...item, quantityShipped: gone });
+      return item;
+    });
+
+    const charges: OrderData['charges'] = [];
+    const shipping = cents(o.shipping_total, o.shipping_tax);
+    if (shipping > 0) charges.push({ label: 'Verzendkosten', amount: shipping });
+    // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
+    // become a negative line, units refunded for less than their value a positive correction.
+    const totalRefunded = (o.refunds ?? []).reduce((s, r) => s + Math.abs(cents(r.total)), 0);
+    const rest = totalRefunded - removedItemValue;
+    if (rest >= 1) charges.push({ label: 'Terugbetaling', amount: -rest });
+    if (rest <= -1) charges.push({ label: 'Correctie terugbetaling', amount: -rest });
+
+    return { orderId: id, platform: 'woo', orderDate: gmt(o.date_created_gmt), rankedAt: gmt(o.date_paid_gmt!), customer: toCustomer(o.billing),
+      items, charges, shipmentIds: [] };
+  }
+
+  async listPaidOrdersModifiedAfter(isoUtc: string): Promise<{ orderId: string; rankedAt: string }[]> {
+    const out: { orderId: string; rankedAt: string }[] = [];
+    for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+      const r = await this.#c.getJson<{ id: number; date_paid_gmt: string | null }[]>('/orders', { _fields: 'id,date_paid_gmt', modified_after: isoUtc, dates_are_gmt: 'true',
+        status: PAID_STATUSES.join(','), per_page: '100', page: String(page) });
+      totalPages = r.totalPages;
+      for (const o of r.json) if (o.date_paid_gmt) out.push({ orderId: String(o.id), rankedAt: gmt(o.date_paid_gmt) });
+    }
+    return out;
+  }
+}

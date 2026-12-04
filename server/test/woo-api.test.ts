@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WooApi, normalizeWooOrderId } from '../src/woo/api.ts';
+import { WooClient, WooError } from '../src/woo/client.ts';
+import { invoiceableItems } from '../src/orders.ts';
+import { invoiceTotals } from '../src/money.ts';
+import { fx } from './fixtures.ts';
+
+type Page = (query: Record<string, string>) => { json: unknown; totalPages: number };
+// a route is a fixed JSON body (one page) or a function of the query
+function fake(routes: Record<string, unknown>) {
+  const calls: { path: string; query?: Record<string, string> }[] = [];
+  const client = {
+    getJson: async (path: string, query?: Record<string, string>) => {
+      calls.push({ path, query });
+      if (!(path in routes)) throw new Error(`unrouted ${path}`);
+      const v = routes[path];
+      return typeof v === 'function' ? (v as Page)(query ?? {}) : { json: v, totalPages: 1 };
+    },
+  } as unknown as WooClient;
+  return { api: new WooApi(client, 'Europe/Amsterdam'), calls };
+}
+
+test('maps a paid order with shipping', async () => {
+  const { api } = fake({ '/orders/1234': fx('woo-order') });
+  const o = await api.getOrder('1234');
+  assert.equal(o.platform, 'woo');
+  assert.equal(o.orderId, '1234');
+  assert.equal(o.orderDate, '2026-11-20T09:15:00Z');
+  assert.equal(o.rankedAt, '2026-11-20T09:16:00Z');
+  assert.deepEqual(o.items, [{ orderItemId: '101', code: '8712345678901', title: 'Voorbeeld product', unitPrice: 2495, totalPrice: 7485,
+    quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-22' }]);
+  assert.deepEqual(o.customer, { name: 'Jan Jansen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 12 A', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' });
+  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }]);
+  assert.deepEqual(o.shipmentIds, []);
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980);
+});
+
+test('refunded item is left off and an amount-only refund becomes a line', async () => {
+  const { api } = fake({ '/orders/1235': fx('woo-order-refunded'), '/orders/1235/refunds': fx('woo-refunds') });
+  const o = await api.getOrder('1235');
+  const a = o.items.find((i) => i.orderItemId === '111')!;
+  assert.equal(a.code, 'VB-001'); // no global_unique_id: falls back to sku
+  assert.equal(a.quantityShipped, 1);
+  assert.equal(a.quantityCancelled, 1);
+  assert.equal(o.items.find((i) => i.orderItemId === '112')!.quantityShipped, 1);
+  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Terugbetaling', amount: -200 }]);
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 2495 - 200);
+});
+
+test('a unit refunded below its value becomes a positive correction', async () => {
+  const order = { ...fx('woo-order-refunded'), refunds: [{ id: 901, reason: 'Retour', total: '-14.95' }] };
+  const refund = { ...fx('woo-refunds')[1], amount: '14.95' }; // one unit of line 111 (24.95) refunded for 10.00 less
+  const { api } = fake({ '/orders/1235': order, '/orders/1235/refunds': [refund] });
+  const o = await api.getOrder('1235');
+  assert.equal(o.items.find((i) => i.orderItemId === '111')!.quantityShipped, 1);
+  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Correctie terugbetaling', amount: 1000 }]);
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 1495);
+});
+
+test('refunds are not fetched when there are none', async () => {
+  const { api, calls } = fake({ '/orders/1234': fx('woo-order') });
+  await api.getOrder('1234');
+  assert.deepEqual(calls.map((c) => c.path), ['/orders/1234']);
+});
+
+test('order number input', () => {
+  assert.equal(normalizeWooOrderId('#1234 '), '1234');
+  assert.equal(normalizeWooOrderId(' 12 34'), '1234');
+  assert.equal(normalizeWooOrderId('abc'), null);
+  assert.equal(normalizeWooOrderId('##1'), null);
+  assert.equal(normalizeWooOrderId(''), null);
+  assert.equal(normalizeWooOrderId('12345678901'), null);
+});
+
+test('unpaid, fee and mismatched orders are refused', async () => {
+  const refused = async (order: unknown, id: string, status: number, message?: string) => {
+    const { api } = fake({ [`/orders/${id}`]: order });
+    await assert.rejects(api.getOrder(id), (e: unknown) => e instanceof WooError && e.status === status && (!message || e.message === message));
+  };
+  await refused({ ...fx('woo-order'), status: 'on-hold' }, '1234', 409, 'Deze bestelling is nog niet betaald');
+  await refused({ ...fx('woo-order'), date_paid_gmt: null }, '1234', 409, 'Deze bestelling is nog niet betaald');
+  await refused(fx('woo-order-fee'), '1236', 422, 'Deze bestelling heeft extra kosten of een kortingscode; die kan bolwerken nog niet op een factuur zetten');
+  await refused({ ...fx('woo-order'), coupon_lines: [{ id: 1, code: 'korting10' }] }, '1234', 422);
+  await refused({ ...fx('woo-order'), number: '9999' }, '1234', 409, 'Dit bestelnummer hoort bij een andere bestelling in de webshop');
+});
+
+function wooClient(reply: () => Response) {
+  const calls: string[] = [];
+  const fetch = (async (url: string, init: RequestInit) => {
+    calls.push(String(url));
+    assert.equal((init.headers as Record<string, string>).Authorization, `Basic ${Buffer.from('ck_x:cs_y').toString('base64')}`);
+    return reply();
+  }) as unknown as typeof globalThis.fetch;
+  return { client: new WooClient({ url: 'https://shop.example.com', key: 'ck_x', secret: 'cs_y', fetch, sleep: async () => {} }), calls };
+}
+
+test('client reads JSON and the page count', async () => {
+  const { client, calls } = wooClient(() => Response.json([{ id: 1 }], { headers: { 'X-WP-TotalPages': '3' } }));
+  assert.deepEqual(await client.getJson('/orders', { page: '2' }), { json: [{ id: 1 }], totalPages: 3 });
+  assert.deepEqual(calls, ['https://shop.example.com/wp-json/wc/v3/orders?page=2']);
+});
+
+test('client errors are Dutch', async () => {
+  const fails = async (reply: () => Response, status: number, message: string) => {
+    await assert.rejects(wooClient(reply).client.getJson('/orders/1'), (e: unknown) => e instanceof WooError && e.status === status && e.message === message);
+  };
+  await fails(() => new Response('{}', { status: 401 }), 502, 'De webshop weigert de API-sleutels');
+  await fails(() => new Response('{}', { status: 403 }), 502, 'De webshop weigert de API-sleutels');
+  await fails(() => new Response('{}', { status: 404 }), 404, 'Bestelling niet gevonden in de webshop');
+  await fails(() => new Response('{}', { status: 500 }), 502, 'De webshop gaf een fout (500)');
+  await fails(() => { throw new TypeError('fetch failed'); }, 502, 'De webshop is niet bereikbaar');
+});
+
+test('paid order list pages through results', async () => {
+  const pages: Record<string, unknown[]> = {
+    '1': [{ id: 10, date_paid_gmt: '2026-12-01T08:00:00' }, { id: 11, date_paid_gmt: null }],
+    '2': [{ id: 12, date_paid_gmt: '2026-12-02T09:30:00' }],
+  };
+  const { api, calls } = fake({ '/orders': (q: Record<string, string>) => ({ json: pages[q.page!], totalPages: 2 }) });
+  assert.deepEqual(await api.listPaidOrdersModifiedAfter('2026-11-30T00:00:00Z'), [
+    { orderId: '10', rankedAt: '2026-12-01T08:00:00Z' }, { orderId: '12', rankedAt: '2026-12-02T09:30:00Z' }]);
+  assert.deepEqual(calls.map((c) => c.query), ['1', '2'].map((page) => ({ _fields: 'id,date_paid_gmt', modified_after: '2026-11-30T00:00:00Z', dates_are_gmt: 'true',
+    status: 'processing,completed,refunded', per_page: '100', page })));
+});

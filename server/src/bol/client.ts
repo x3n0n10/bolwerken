@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { basicAuth, sendWithRetry } from '../http/fetch.ts';
 
 // bol Retailer API v10, https://api.bol.com/retailer/public/Retailer-API/ (token URL and Basic auth verified there; demo base URL taken from the brief, docs page not reachable).
 export class BolError extends Error {
@@ -13,6 +14,8 @@ export class ReadOnlyError extends BolError {
 export class BolNotFoundError extends BolError {
   constructor() { super(404, 'Niet gevonden bij bol'); }
 }
+
+const onUnreachable = () => new BolError(0, 'bol is niet bereikbaar');
 
 type Opts = {
   clientId: string; clientSecret: string; demo: boolean; readOnly: boolean;
@@ -34,25 +37,11 @@ export class BolClient {
     this.#sleep = o.sleep ?? ((ms) => delay(ms));
   }
 
-  // Only idempotent calls are resent after a network error: a write may have landed.
-  async #send(url: string, init: RequestInit, idempotent: boolean): Promise<Response> {
-    const max = idempotent ? 3 : 1;
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await this.#fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
-      } catch {
-        if (attempt >= max) throw new BolError(0, 'bol is niet bereikbaar');
-        await this.#sleep(attempt * 1000);
-      }
-    }
-  }
-
   async #fetchToken(): Promise<Token> {
-    const basic = Buffer.from(`${this.#o.clientId}:${this.#o.clientSecret}`).toString('base64');
-    const res = await this.#send('https://login.bol.com/token?grant_type=client_credentials', {
+    const res = await sendWithRetry(this.#fetch, 'https://login.bol.com/token?grant_type=client_credentials', {
       method: 'POST',
-      headers: { Authorization: `Basic ${basic}`, Accept: 'application/json' },
-    }, true);
+      headers: { Authorization: basicAuth(this.#o.clientId, this.#o.clientSecret), Accept: 'application/json' },
+    }, { idempotent: true, sleep: this.#sleep, onUnreachable });
     const j = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number } | null;
     if (!res.ok || !j?.access_token) throw new BolError(res.status, 'Inloggen bij bol mislukt, controleer de API-gegevens');
     return { value: j.access_token, expires: Date.now() + ((j.expires_in ?? 300) - 30) * 1000 };
@@ -86,7 +75,7 @@ export class BolClient {
         Accept: 'application/vnd.retailer.v10+json',
       };
       if (init.contentType) headers['Content-Type'] = init.contentType;
-      const res = await this.#send(`${url}${qs}`, { method: m, headers, body: init.body }, idempotent);
+      const res = await sendWithRetry(this.#fetch, `${url}${qs}`, { method: m, headers, body: init.body }, { idempotent, sleep: this.#sleep, onUnreachable });
       const text = await res.text();
       // Debug: full URL (no token) and, on errors, bol's problem body, which names rejected params.
       this.#o.log?.(`bol ${m} ${url}${qs} -> ${res.status}${res.ok ? '' : ` ${text.slice(0, 2000)}`}`);
