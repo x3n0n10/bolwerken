@@ -16,7 +16,7 @@ export function invoicesRouter(deps: InvoiceDeps & { api?: Pick<BolApi, 'listInv
 
   r.post('/snapshots/:id/confirm', async (req, res) => {
     const shown: unknown = req.body?.invoiceNumber;
-    res.json(await confirmInvoice(deps, req.params.id, undefined, typeof shown === 'string' ? shown : undefined));
+    res.json(await confirmInvoice(deps, req.params.id, undefined, typeof shown === 'string' && shown ? shown : undefined));
   });
 
   r.get('/invoices', (_req, res) => { res.json(listInvoices(db)); });

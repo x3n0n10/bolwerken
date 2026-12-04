@@ -118,6 +118,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date, shown?:
     transaction(db, () => {
       const again = findInvoiceByOrder(db, snap.platform, snap.orderId);
       if (again) throw new AlreadyInvoicedError(again.invoice_number);
+      // only fires on a cross-process race: exclusive() serialises confirms in this process
       if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
       const stamp = now.toISOString();
       const { lastInsertRowid } = db.prepare('INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)')

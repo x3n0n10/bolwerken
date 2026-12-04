@@ -49,7 +49,7 @@ export const preview = async (snapshotId: string, signal?: AbortSignal): Promise
   return { pdf: await res.blob(), invoiceNumber: decodeURIComponent(res.headers.get('X-Invoice-Number') ?? '') };
 };
 export const confirm = (snapshotId: string, invoiceNumber: string) =>
-  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, post({ invoiceNumber }));
+  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, post(invoiceNumber ? { invoiceNumber } : {})); // none if a proxy stripped the header
 export const invoicePdfUrl = (n: string, download = false) => `/api/invoices/${num(n)}/pdf${download ? '?download=1' : ''}`;
 export const getInvoicePdf = async (n: string, signal?: AbortSignal): Promise<Blob> => (await send(`/invoices/${num(n)}/pdf`, { signal })).blob();
 export const getInvoices = () => json<InvoiceListItem[]>('/invoices');

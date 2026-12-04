@@ -252,6 +252,14 @@ test('preview tells the number; confirm with that number succeeds', async () => 
   t.close();
 });
 
+test('confirm with an empty number (header stripped by a proxy) skips the check', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, { invoiceNumber: '' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).invoiceNumber, '2026-0100');
+  t.close();
+});
+
 test('confirm with a different number than it would assign -> 409, nothing written', async () => {
   const t = setup(); const id = await t.load('1000001');
   const r = await t.post(`/api/snapshots/${id}/confirm`, { invoiceNumber: '2026-0099' });
