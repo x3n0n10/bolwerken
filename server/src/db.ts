@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS year_offsets (platform TEXT NOT NULL, year INTEGER NO
   PRIMARY KEY(platform, year));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vinted_orders (order_id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
 `;
 
 export function openDb(path: string): Db {
