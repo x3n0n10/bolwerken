@@ -14,10 +14,11 @@ type RawOrder = { id: number; number: string; status: string; total: string; dat
   date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
   payment_method_title?: string; shipping_lines?: { method_title?: string }[]; meta_data?: { key: string; value: unknown }[];
   fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
-type RawRefund = { line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
+type RawRefund = { shipping_lines?: { total: string; total_tax: string }[]; line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
 
-const PAID_STATUSES = ['processing', 'completed', 'refunded'];
-const isPaid = (o: { status: string; date_paid_gmt: string | null }) => !!o.date_paid_gmt && PAID_STATUSES.includes(o.status);
+// A deny-list, so plugin statuses (e.g. delivered) and refunded orders count as paid
+export const UNPAID_STATUSES = ['pending', 'failed', 'cancelled', 'on-hold', 'checkout-draft'];
+const isPaid = (o: { status: string; date_paid_gmt: string | null }) => !!o.date_paid_gmt && !UNPAID_STATUSES.includes(o.status);
 // Woo's `_gmt` fields carry no zone
 const gmt = (s: string) => `${s}Z`;
 
@@ -26,6 +27,17 @@ function cents(...amounts: string[]): Cents {
   const c = Math.round(amounts.reduce((s, a) => s + Number(a), 0) * 100);
   if (!Number.isFinite(c)) throw new WooError(502, 'De webshop gaf een onverwacht bedrag');
   return c;
+}
+
+// The shipping part of a refund remainder stays outside the VAT like the shipping: exact from the refunds'
+// shipping lines when every refund has them, else the remainder capped by the shipping.
+function splitRefund(rest: Cents, shipping: Cents, refunds: RawRefund[]): { shippingPart: Cents; otherPart: Cents } {
+  if (rest < 1) return { shippingPart: 0, otherPart: rest };
+  const lines = refunds.map((r) => r.shipping_lines);
+  const known = lines.every((l) => l !== undefined)
+    ? Math.abs(cents(...lines.flatMap((l) => (l ?? []).flatMap((x) => [x.total, x.total_tax])))) : shipping;
+  const shippingPart = Math.min(rest, shipping, known);
+  return { shippingPart, otherPart: rest - shippingPart };
 }
 
 export { normalizeWooOrderId } from './id.ts';
@@ -64,12 +76,10 @@ export class WooApi {
     }
 
     const refunded = new Map<string, number>(); // line id -> refunded units
-    if (o.refunds?.length) {
-      const { json: refunds } = await this.#c.getJson<RawRefund[]>(`/orders/${encodeURIComponent(id)}/refunds`);
-      for (const line of refunds.flatMap((r) => r.line_items ?? [])) {
-        const lineId = line.meta_data?.find((m) => m.key === '_refunded_item_id')?.value;
-        if (lineId !== undefined) refunded.set(String(lineId), (refunded.get(String(lineId)) ?? 0) + Math.abs(line.quantity));
-      }
+    const refunds = o.refunds?.length ? (await this.#c.getJson<RawRefund[]>(`/orders/${encodeURIComponent(id)}/refunds`)).json : [];
+    for (const line of refunds.flatMap((r) => r.line_items ?? [])) {
+      const lineId = line.meta_data?.find((m) => m.key === '_refunded_item_id')?.value;
+      if (lineId !== undefined) refunded.set(String(lineId), (refunded.get(String(lineId)) ?? 0) + Math.abs(line.quantity));
     }
 
     let removedItemValue = 0;
@@ -99,7 +109,8 @@ export class WooApi {
     // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
     // become a negative line, units refunded for less than their value a positive correction.
     const totalRefunded = (o.refunds ?? []).reduce((s, r) => s + Math.abs(cents(r.total)), 0);
-    const rest = totalRefunded - removedItemValue;
+    const { shippingPart, otherPart: rest } = splitRefund(totalRefunded - removedItemValue, shipping, refunds);
+    if (shippingPart > 0) charges.push({ label: 'Terugbetaling verzendkosten', amount: -shippingPart, outsideVat: true });
     if (rest >= 1) charges.push({ label: 'Terugbetaling', amount: -rest });
     if (rest <= -1) charges.push({ label: 'Correctie terugbetaling', amount: -rest });
 
@@ -111,10 +122,10 @@ export class WooApi {
   async listPaidOrdersModifiedAfter(isoUtc: string): Promise<{ orderId: string; rankedAt: string }[]> {
     const out: { orderId: string; rankedAt: string }[] = [];
     for (let page = 1, totalPages = 1; page <= totalPages; page++) {
-      const r = await this.#c.getJson<{ id: number; date_paid_gmt: string | null }[]>('/orders', { _fields: 'id,date_paid_gmt', modified_after: isoUtc, dates_are_gmt: 'true',
-        status: PAID_STATUSES.join(','), per_page: '100', page: String(page) });
+      const r = await this.#c.getJson<{ id: number; status: string; date_paid_gmt: string | null }[]>('/orders', { _fields: 'id,status,date_paid_gmt', modified_after: isoUtc, dates_are_gmt: 'true',
+        status: 'any', per_page: '100', page: String(page) });
       totalPages = r.totalPages;
-      for (const o of r.json) if (o.date_paid_gmt) out.push({ orderId: String(o.id), rankedAt: gmt(o.date_paid_gmt) });
+      for (const o of r.json) if (isPaid(o)) out.push({ orderId: String(o.id), rankedAt: gmt(o.date_paid_gmt!) });
     }
     return out;
   }

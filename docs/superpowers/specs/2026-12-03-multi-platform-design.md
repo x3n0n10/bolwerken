@@ -127,9 +127,10 @@ room for more platforms fit naturally, and most of it is moving existing code.
 - **bol:** unchanged. Every order placed counts, ranked by placed time, within
   bol's 90-day window and the "orders before coverage" offset.
 - **Woo:** an order counts once it is paid: it has a payment date (`date_paid`)
-  and status `processing`, `completed` or `refunded`. `on-hold` (waiting for a
-  bank transfer), `pending`, `failed`, `cancelled` and drafts do not count until
-  they become paid. Orders are ranked by payment time; the year of the number is
+  and its status is not one of the unpaid ones: `pending`, `failed`,
+  `cancelled`, `on-hold` (waiting for a bank transfer) or `checkout-draft`. Any
+  other status counts, including custom statuses from plugins (e.g. `delivered`)
+  and `refunded`. The numbering sync fetches all statuses and applies this rule. Orders are ranked by payment time; the year of the number is
   the payment year in `TZ`. An indexed order is never removed, so a later status
   change cannot shift numbers.
 - Before a number is assigned the Woo index is synced, as bol is today, so an
@@ -154,7 +155,9 @@ room for more platforms fit naturally, and most of it is moving existing code.
   e.g. "DHL (onverzekerd)"), falling back to "Verzendkosten". On the invoice the
   shipping line sits in the totals block below the VAT line, outside the VAT
   calculation: subtotal and VAT cover the products (and any refund line) only,
-  and the grand total adds shipping (decided by the user 2026-12-04).
+  and the grand total adds shipping (decided by the user 2026-12-04). A refund
+  that covers shipping is shown below the VAT line too, next to the shipping, so
+  shipping and its refund both stay outside the VAT.
 - Payment line: the Woo payment line setting may contain `{METHOD}`, replaced by
   the order's payment method (`payment_method_title`, e.g. "iDEAL"). The Woo
   default becomes `Betaald via {METHOD}`; without a method title it reads

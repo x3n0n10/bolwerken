@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WooApi, normalizeWooOrderId } from '../src/woo/api.ts';
+import { UNPAID_STATUSES, WooApi, normalizeWooOrderId } from '../src/woo/api.ts';
 import { WooClient, WooError } from '../src/woo/client.ts';
 import { invoiceableItems } from '../src/orders.ts';
 import { invoiceTotals } from '../src/money.ts';
@@ -73,14 +73,37 @@ test('a refunded unit of an uneven line keeps the invoice at what was paid', asy
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 1496 - 500);
 });
 
-test('a shipping-only refund becomes a refund line equal to the shipping', async () => {
+test('a shipping-only refund stays outside the VAT, next to the shipping', async () => {
   const order = { ...fx('woo-order'), refunds: [{ id: 903, total: '-4.95' }] };
   const refund = { ...fx('woo-refunds')[0], amount: '4.95', shipping_lines: [{ id: 1, total: '-4.09', total_tax: '-0.86' }] };
   const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
   const o = await api.getOrder('1234');
   assert.equal(o.items[0].quantityShipped, 3);
-  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true }, { label: 'Terugbetaling', amount: -495 }]);
-  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980 - 495);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true },
+    { label: 'Terugbetaling verzendkosten', amount: -495, outsideVat: true }]);
+  const t = invoiceTotals(invoiceableItems(o), o.charges);
+  assert.equal(t.subtotal + t.vat, 7485);
+  assert.equal(t.total, 7980 - 495);
+});
+
+test('a refund of shipping plus an extra amount is split; without refund shipping lines the shipping part is capped by the shipping', async () => {
+  const order = { ...fx('woo-order'), refunds: [{ id: 903, total: '-6.95' }] };
+  const exact = { ...fx('woo-refunds')[0], amount: '6.95', shipping_lines: [{ id: 1, total: '-4.09', total_tax: '-0.86', taxes: [{ id: 1, total: '', subtotal: '' }] }] };
+  const { shipping_lines: _, ...bare } = exact; // refund data without shipping lines: min(rest, shipping)
+  for (const refund of [exact, bare]) {
+    const o = await fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] }).api.getOrder('1234');
+    assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495, outsideVat: true },
+      { label: 'Terugbetaling verzendkosten', amount: -495, outsideVat: true }, { label: 'Terugbetaling', amount: -200 }]);
+    assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980 - 695);
+  }
+});
+
+test('a paid order in a custom status with free local pickup', async () => {
+  const o = await fake({ '/orders/1240': fx('woo-order-pickup') }).api.getOrder('1240');
+  assert.deepEqual(o.charges, []);
+  assert.equal(o.items[0].code, '8712345678918');
+  assert.equal(o.items[0].shipDate, undefined);
+  assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 3995);
 });
 
 test('a fully refunded order has nothing to invoice and is refused in Woo words', async () => {
@@ -126,7 +149,9 @@ test('unpaid, fee and mismatched orders are refused', async () => {
     const { api } = fake({ [`/orders/${id}`]: order });
     await assert.rejects(api.getOrder(id), (e: unknown) => e instanceof WooError && e.status === status && (!message || e.message === message));
   };
-  await refused({ ...fx('woo-order'), status: 'on-hold' }, '1234', 409, 'Deze bestelling is nog niet betaald');
+  for (const status of UNPAID_STATUSES) {
+    await refused({ ...fx('woo-order'), status }, '1234', 409, 'Deze bestelling is nog niet betaald');
+  }
   await refused({ ...fx('woo-order'), date_paid_gmt: null }, '1234', 409, 'Deze bestelling is nog niet betaald');
   await refused(fx('woo-order-fee'), '1236', 422, 'Deze bestelling heeft extra kosten of een kortingscode; die kan bolwerken nog niet op een factuur zetten');
   await refused({ ...fx('woo-order'), coupon_lines: [{ id: 1, code: 'korting10' }] }, '1234', 422);
@@ -164,14 +189,15 @@ test('client errors are Dutch', async () => {
 
 test('paid order list pages through results', async () => {
   const pages: Record<string, unknown[]> = {
-    '1': [{ id: 10, date_paid_gmt: '2026-12-01T08:00:00' }, { id: 11, date_paid_gmt: null }],
-    '2': [{ id: 12, date_paid_gmt: '2026-12-02T09:30:00' }],
+    '1': [{ id: 10, status: 'delivered', date_paid_gmt: '2026-12-01T08:00:00' }, { id: 11, status: 'processing', date_paid_gmt: null },
+      { id: 13, status: 'cancelled', date_paid_gmt: '2026-12-01T09:00:00' }],
+    '2': [{ id: 12, status: 'refunded', date_paid_gmt: '2026-12-02T09:30:00' }],
   };
   const { api, calls } = fake({ '/orders': (q: Record<string, string>) => ({ json: pages[q.page!], totalPages: 2 }) });
   assert.deepEqual(await api.listPaidOrdersModifiedAfter('2026-11-30T00:00:00Z'), [
     { orderId: '10', rankedAt: '2026-12-01T08:00:00Z' }, { orderId: '12', rankedAt: '2026-12-02T09:30:00Z' }]);
-  assert.deepEqual(calls.map((c) => c.query), ['1', '2'].map((page) => ({ _fields: 'id,date_paid_gmt', modified_after: '2026-11-30T00:00:00Z', dates_are_gmt: 'true',
-    status: 'processing,completed,refunded', per_page: '100', page })));
+  assert.deepEqual(calls.map((c) => c.query), ['1', '2'].map((page) => ({ _fields: 'id,status,date_paid_gmt', modified_after: '2026-11-30T00:00:00Z', dates_are_gmt: 'true',
+    status: 'any', per_page: '100', page })));
 });
 
 const wooOrder = (patch: Record<string, unknown>) => fake({ '/orders/1234': { ...fx('woo-order'), ...patch } }).api.getOrder('1234');

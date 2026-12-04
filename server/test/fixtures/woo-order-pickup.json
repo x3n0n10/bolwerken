@@ -1,0 +1,13 @@
+{"id":1240,"parent_id":0,"number":"1240","status":"delivered","currency":"EUR","prices_include_tax":true,
+ "date_created":"2026-11-26T11:00:00","date_created_gmt":"2026-11-26T10:00:00",
+ "date_modified":"2026-11-28T15:00:00","date_modified_gmt":"2026-11-28T14:00:00",
+ "date_paid":"2026-11-26T11:02:00","date_paid_gmt":"2026-11-26T10:02:00",
+ "date_completed":null,"date_completed_gmt":null,
+ "discount_total":"0.00","discount_tax":"0.00","shipping_total":"0.00","shipping_tax":"0.00","cart_tax":"6.93","total":"39.95","total_tax":"6.93",
+ "billing":{"first_name":"Piet","last_name":"Pietersen","company":"","address_1":"Voorbeeldlaan 3","address_2":"","city":"Utrecht","state":"","postcode":"3500 AA","country":"NL","email":"piet@example.com","phone":""},
+ "shipping":{"first_name":"Piet","last_name":"Pietersen","company":"","address_1":"Voorbeeldlaan 3","address_2":"","city":"Utrecht","state":"","postcode":"3500 AA","country":"NL","phone":""},
+ "payment_method":"ideal","payment_method_title":"iDEAL","transaction_id":"tr_example2",
+ "line_items":[{"id":131,"name":"Ander voorbeeld","product_id":502,"variation_id":0,"quantity":1,"tax_class":"","subtotal":"33.02","subtotal_tax":"6.93","total":"33.02","total_tax":"6.93","taxes":[{"id":1,"total":"6.93","subtotal":"6.93"}],"meta_data":[],"sku":"VB-002","global_unique_id":"8712345678918","price":33.02,"image":{"id":602,"src":"https://shop.example.com/wp-content/uploads/ander.jpg"},"parent_name":null}],
+ "tax_lines":[{"id":202,"rate_code":"NL-BTW-1","rate_id":1,"label":"BTW","compound":false,"tax_total":"6.93","shipping_tax_total":"0.00","rate_percent":21}],
+ "shipping_lines":[{"id":302,"method_title":"Afhalen (neem contact op voor afspraak)","method_id":"local_pickup","instance_id":"2","total":"0.00","total_tax":"0.00","taxes":[{"id":1,"total":"","subtotal":""}],"meta_data":[]}],
+ "meta_data":[],"fee_lines":[],"coupon_lines":[],"refunds":[]}
