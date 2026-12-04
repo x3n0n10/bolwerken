@@ -1,6 +1,6 @@
 import { DEFAULTS, type Settings } from '../db.ts';
 import type { OrderItem, PlatformId, Snapshot } from '../orders.ts';
-import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT } from '../money.ts';
+import { DISCOUNT_LABEL, invoiceTotals, shippedLineTotal, showsDiscount, shownUnitPrice, VAT_PERCENT } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
 import { chargeRows, outsideRows } from '../invoiceLines.ts';
 import { invoiceableItems, latestShipDate } from '../orders.ts';
@@ -47,7 +47,7 @@ const itemsTable = (i: InvoiceInput, items: OrderItem[]) => {
     `<tr><td class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ''}</td><td>${esc(r.title)}</td>${withCode ? `<td>${esc(r.code)}</td>` : ''}` +
     `<td class="n">${r.qty}</td><td class="n">${r.price}</td><td class="n">${r.total}</td></tr>`;
   const body = items.map((it) => row({ thumb: i.snapshot.thumbnails[it.orderItemId], title: it.title, code: it.code, qty: String(it.quantityShipped),
-    price: formatEuro(shownUnitPrice(it)) + (isDiscounted(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
+    price: formatEuro(shownUnitPrice(it)) + (showsDiscount(it) ? `<div class="note">${DISCOUNT_LABEL}</div>` : ''), total: formatEuro(shippedLineTotal(it)) }));
   return `<table class="items"><thead><tr><th></th><th>Artikel</th>${withCode ? `<th>${esc(i.labels.code)}</th>` : ''}<th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Totaal</th></tr></thead><tbody>${body.join('')}${chargeRows(i.snapshot.charges, row)}</tbody></table>`;
 };
 

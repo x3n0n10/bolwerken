@@ -4,7 +4,7 @@ import { localDate } from '../format.ts';
 import type { OrderData } from '../orders.ts';
 import { VINTED_ORDER_ID_RE } from '../vinted/platform.ts';
 
-export type VintedForm = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; totalPrice: number }[] };
+export type VintedForm = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; unitPrice: number }[] };
 
 class Invalid extends Error {}
 const str = (v: unknown, what: string): string => {
@@ -31,14 +31,14 @@ function parse(body: any, today: string): VintedForm { // eslint-disable-line @t
   const items = body.items.map((i: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const quantity = i?.quantity;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw new Invalid('Aantal is ongeldig');
-    return { title: str(i.title, 'Omschrijving'), quantity, totalPrice: cents(i.totalPrice, 'Prijs') };
+    return { title: str(i.title, 'Omschrijving'), quantity, unitPrice: cents(i.unitPrice, 'Prijs') };
   });
   return { orderId, orderDate, customer, items };
 }
 
 const toOrder = (f: VintedForm): OrderData => ({
   orderId: f.orderId, platform: 'vinted', orderDate: `${f.orderDate}T12:00:00Z`, rankedAt: `${f.orderDate}T12:00:00Z`, customer: f.customer,
-  items: f.items.map((i, n) => ({ orderItemId: String(n), code: '', title: i.title, unitPrice: Math.round(i.totalPrice / i.quantity), totalPrice: i.totalPrice,
+  items: f.items.map((i, n) => ({ orderItemId: String(n), code: '', title: i.title, unitPrice: i.unitPrice, totalPrice: i.unitPrice * i.quantity,
     quantity: i.quantity, quantityShipped: i.quantity, quantityCancelled: 0, shipDate: f.orderDate })),
   charges: [], // shipping and payment are Vinted's, not on our invoice
   shipmentIds: [],

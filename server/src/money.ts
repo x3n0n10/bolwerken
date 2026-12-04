@@ -26,6 +26,8 @@ export function shownUnitPrice(i: Item): Cents {
 }
 
 export const DISCOUNT_LABEL = 'incl. korting';
+// The label only for a real discount: a unit price rounded from the total (Woo) differs from it by at most quantity/2 cents.
+export const showsDiscount = (i: Item): boolean => Math.abs(i.totalPrice - i.unitPrice * i.quantity) * 2 > i.quantity;
 
 export const isOutsideVat = (c: { outsideVat?: true }): boolean => !!c.outsideVat;
 

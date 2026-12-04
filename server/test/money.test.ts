@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEuro, computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice } from '../src/money.ts';
+import { parseEuro, computeTotals, invoiceTotals, isDiscounted, shippedLineTotal, showsDiscount, shownUnitPrice } from '../src/money.ts';
 import { formatEuro, formatDate, localDate } from '../src/format.ts';
 
 test('computeTotals: VAT from VAT-inclusive prices, rounded on the total only', () => {
@@ -56,4 +56,12 @@ test('parseEuro: comma or dot decimals to cents, junk to null', () => {
   assert.equal(parseEuro(' 12 '), 1200);
   assert.equal(parseEuro('0,5'), 50);
   for (const bad of ['', 'abc', '-1', '1,234', '1,']) assert.equal(parseEuro(bad), null);
+});
+
+test('rounding is not shown as a discount', () => {
+  const item = (unitPrice: number, totalPrice: number, quantity: number) => ({ unitPrice, totalPrice, quantity, quantityShipped: quantity });
+  assert.equal(showsDiscount(item(333, 1000, 3)), false); // 3 for €10,00: unit price rounded
+  assert.equal(showsDiscount(item(1000, 1000, 1)), false);
+  assert.equal(showsDiscount(item(1000, 900, 1)), true); // real discount
+  assert.equal(showsDiscount(item(500, 900, 2)), true);
 });

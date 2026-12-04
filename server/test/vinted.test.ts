@@ -17,7 +17,7 @@ after(() => server.close());
 
 const form = (over: object = {}) => ({ orderId: '123', orderDate: '2026-12-01',
   customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' },
-  items: [{ title: 'Jas', quantity: 2, totalPrice: 2001 }], ...over });
+  items: [{ title: 'Jas', quantity: 2, unitPrice: 1001 }], ...over });
 const post = (body: unknown) => fetch(`${base}/api/vinted/orders`, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) });
 
 test('valid post is stored and mapped', async () => {
@@ -27,14 +27,14 @@ test('valid post is stored and mapped', async () => {
   const o = await vinted.getOrder('123');
   assert.equal(o.orderDate, '2026-12-01T12:00:00Z');
   assert.equal(o.rankedAt, '2026-12-01T12:00:00Z');
-  assert.deepEqual(o.items, [{ orderItemId: '0', code: '', title: 'Jas', unitPrice: 1001, totalPrice: 2001, quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-12-01' }]);
+  assert.deepEqual(o.items, [{ orderItemId: '0', code: '', title: 'Jas', unitPrice: 1001, totalPrice: 2002, quantity: 2, quantityShipped: 2, quantityCancelled: 0, shipDate: '2026-12-01' }]);
   assert.deepEqual(o.charges, []);
 });
 
 test('invalid forms -> 400', async () => {
   const tomorrow = localDate(new Date(Date.now() + 86_400_000 * 1.5).toISOString(), config.tz);
-  const bad = [form({ customer: { ...form().customer, name: '' } }), form({ items: [{ title: 'a', quantity: 0, totalPrice: 1 }] }),
-    form({ items: [{ title: 'a', quantity: 1, totalPrice: -1 }] }), form({ items: [] }),
+  const bad = [form({ customer: { ...form().customer, name: '' } }), form({ items: [{ title: 'a', quantity: 0, unitPrice: 1 }] }),
+    form({ items: [{ title: 'a', quantity: 1, unitPrice: -1 }] }), form({ items: [] }),
     form({ orderDate: '2026-02-30' }), form({ orderDate: tomorrow }), form({ orderId: 'abc' }),
     form({ customer: { ...form().customer, countryCode: 'NLD' } }), form({ customer: { ...form().customer, countryCode: '1A' } })];
   for (const b of bad) assert.equal((await post(b)).status, 400, JSON.stringify(b));

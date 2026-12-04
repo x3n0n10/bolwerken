@@ -23,12 +23,12 @@ export function VintedForm() {
 
   async function submit(e: { preventDefault(): void }) {
     e.preventDefault();
-    const items = lines.map((l) => ({ title: l.title, quantity: Number(l.quantity), totalPrice: parseEuro(l.price) }));
-    if (items.some((i) => i.totalPrice === null)) { setError('Vul prijzen in als bedrag, bijvoorbeeld 12,50'); return; }
+    const items = lines.map((l) => ({ title: l.title, quantity: Number(l.quantity), unitPrice: parseEuro(l.price) }));
+    if (items.some((i) => i.unitPrice === null)) { setError('Vul prijzen in als bedrag, bijvoorbeeld 12,50'); return; }
     setError(''); setBusy(true);
     try {
       const { orderId } = await postVintedOrder({ orderId: f.orderId, orderDate: f.orderDate, customer: { name: f.name, street: f.street, postalCode: f.postalCode, city: f.city, countryCode: f.countryCode.trim().toUpperCase() },
-        items: items as { title: string; quantity: number; totalPrice: number }[] });
+        items: items as { title: string; quantity: number; unitPrice: number }[] });
       nav(orderPath('vinted', orderId), { viewTransition: true });
     } catch (err) { setError(errorText(err)); setBusy(false); }
   }
@@ -53,7 +53,7 @@ export function VintedForm() {
             <Field label={`Omschrijving ${i + 1}`}><input className="field" required value={l.title} onChange={(e) => setLine(i, 'title', e.target.value)} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Aantal"><input className="field" required type="number" min={1} step={1} value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></Field>
-              <Field label="Totaalprijs (€)"><input className="field" required inputMode="decimal" placeholder="12,50" value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} /></Field>
+              <Field label="Prijs per stuk (€)"><input className="field" required inputMode="decimal" placeholder="12,50" value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} /></Field>
             </div>
             {lines.length > 1 && <button type="button" className="text-sm font-medium text-err" aria-label={`Artikel ${i + 1} verwijderen`} onClick={() => setLines(lines.filter((_, n) => n !== i))}>Verwijder artikel</button>}
           </div>
