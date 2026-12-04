@@ -15,8 +15,8 @@ const wooIndexRun = ({ db, api, tz }: { db: Db; api: Pick<Api, 'listPaidOrdersMo
   const watermark = getMeta(db, 'woo', 'modified_watermark');
   let after: number;
   if (watermark === null) {
-    const start = `${Number(localDate(now.toISOString(), tz).slice(0, 4)) - 1}-01-01`;
-    setCoverageStart(db, 'woo', start);
+    setCoverageStart(db, 'woo', `${Number(localDate(now.toISOString(), tz).slice(0, 4)) - 1}-01-01`);
+    const start = getMeta(db, 'woo', 'coverage_start')!; // a failed earlier first run may have stored an older year
     after = Date.parse(`${start}T00:00:00Z`) - DAY_MS; // a day early covers every time zone; numbering ignores orders before coverage
   } else after = Date.parse(watermark) - OVERLAP_MS;
   const orders = await api.listPaidOrdersModifiedAfter(new Date(after).toISOString());

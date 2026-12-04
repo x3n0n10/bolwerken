@@ -70,6 +70,20 @@ test('failed sync does not move the watermark', async () => {
   assert.equal(getMeta(t.db, 'woo', 'modified_watermark'), '2026-12-04T09:00:00.000Z');
 });
 
+test('a failed first run keeps the scan in step with the stored coverage start', async () => {
+  const db = openDb(':memory:');
+  const calls: string[] = [];
+  let clock = '2026-12-20T12:00:00Z', fail = true;
+  const woo = createWooPlatform({ db, tz: TZ, thumbs: { get: async () => null }, now: () => new Date(clock),
+    api: { getOrder: async () => { throw new Error('unused'); },
+      listPaidOrdersModifiedAfter: async (iso) => { calls.push(iso); if (fail) throw new Error('bad keys'); return []; } } });
+  await assert.rejects(woo.index.sync(), /bad keys/);
+  clock = '2027-01-10T12:00:00Z'; fail = false;
+  await woo.index.sync();
+  assert.equal(numberingState(db, 'woo').coverageStart, '2025-01-01');
+  assert.deepEqual(calls, ['2024-12-31T00:00:00.000Z', '2024-12-31T00:00:00.000Z']);
+});
+
 test('thumbnails come from each item\'s image', async () => {
   const db: Db = openDb(':memory:');
   const o = order('A', '2026-12-01T10:00:00Z');

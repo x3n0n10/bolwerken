@@ -34,6 +34,8 @@ test('maps a paid order with shipping', async () => {
   assert.deepEqual(o.customer, { name: 'Jan Jansen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 12 A', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' });
   assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }]);
   assert.deepEqual(o.shipmentIds, []);
+  const variation = { ...fx('woo-order'), line_items: [{ ...fx('woo-order').line_items[0], variation_id: 777 }] };
+  assert.equal((await fake({ '/orders/1234': variation }).api.getOrder('1234')).items[0].image?.key, 'woo-v777');
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980);
 });
 

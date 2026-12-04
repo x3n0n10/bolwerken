@@ -10,7 +10,7 @@ import type { WooClient } from './client.ts';
 type Address = { first_name?: string; last_name?: string; company?: string; address_1?: string; address_2?: string;
   postcode?: string; city?: string; country?: string };
 type RawLine = { id: number; name: string; quantity: number; sku?: string; global_unique_id?: string; total: string; total_tax: string;
-  product_id?: number; image?: { src?: string } };
+  product_id?: number; variation_id?: number; image?: { src?: string } };
 type RawOrder = { id: number; number: string; status: string; date_created_gmt: string; date_paid_gmt: string | null;
   date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
   fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
@@ -71,7 +71,8 @@ export class WooApi {
         unitPrice: Math.round(totalPrice / l.quantity), totalPrice, quantity: l.quantity,
         quantityShipped: l.quantity - gone, quantityCancelled: gone };
       if (shipDate) item.shipDate = shipDate;
-      if (l.product_id && l.image?.src) item.image = { key: `woo-p${l.product_id}`, url: l.image.src };
+      // variations have their own image
+      if (l.product_id && l.image?.src) item.image = { key: l.variation_id ? `woo-v${l.variation_id}` : `woo-p${l.product_id}`, url: l.image.src };
       removedItemValue += totalPrice - shippedLineTotal(item); // the line's remainder, so invoiced + removed = paid for the line
       return item;
     });
