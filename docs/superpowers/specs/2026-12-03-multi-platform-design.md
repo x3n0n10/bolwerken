@@ -1,7 +1,7 @@
 # Multiple sales platforms (bol + WooCommerce) — design
 
 Date: 2026-12-03
-Status: awaiting approval
+Status: approved 2026-12-04
 
 ## Intent
 
@@ -171,8 +171,11 @@ room for more platforms fit naturally, and most of it is moving existing code.
 - The switch matches the app's existing style: it is the same pill-shaped
   segmented control as the Weergave (light/dark/system) choice in Settings
   (`Settings.tsx`, `Appearance`). That control moves to a shared component used
-  by both, with the selected pill's fill colour as a parameter: Settings passes
-  the tint, the platform switch passes the platform's colour.
+  by both, with the track and selected-pill classes as parameters. The tint
+  itself follows the platform, so in Settings the selected pill is bol blue or
+  Woo purple. On the start page the switch sits on the hero, which already has
+  the platform's colour, so there the selected pill is white with
+  platform-coloured text, like the Open button beside it.
 
   ```
   ┌──────────────────────────────┐
