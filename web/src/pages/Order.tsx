@@ -3,7 +3,7 @@ import { invoicePath, previewPath } from '../nav.ts';
 import { getOrder } from '../api.ts';
 import { useTz } from '../tz.ts';
 import { useLoad } from '../useLoad.ts';
-import { invoiceableItems, shipDates } from '../../../server/src/bol/api.ts';
+import { invoiceableItems, shipDates } from '../../../server/src/orders.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shownUnitPrice } from '../../../server/src/money.ts';
 import { Bol } from '../components/Bol.tsx';
@@ -52,13 +52,13 @@ export default function Order() {
           </div>
           {order.items.map((i) => {
             const cancelled = i.quantityCancelled >= i.quantity;
-            const thumb = order.thumbnails[i.ean];
+            const thumb = order.thumbnails[i.orderItemId];
             return (
               <div key={i.orderItemId} className={`row py-3 ${cancelled ? 'opacity-50' : ''}`}>
                 {thumb ? <img src={thumb} alt="" className="h-[50px] w-[50px] shrink-0 rounded-xl object-contain" /> : <div className="h-[50px] w-[50px] shrink-0 rounded-xl bg-sep/60" />}
                 <div className="min-w-0 flex-1">
                   <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
-                  <div className="text-sm text-muted">EAN {i.ean}</div>
+                  <div className="text-sm text-muted">EAN {i.code}</div>
                   <div className="text-sm text-muted">
                     {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
                     {cancelled ? ' · geannuleerd' : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} geannuleerd`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} verzonden`}</>}

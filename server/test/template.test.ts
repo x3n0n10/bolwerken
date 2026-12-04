@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderInvoiceHtml } from '../src/render/template.ts';
 import { computeTotals } from '../src/money.ts';
 import { formatEuro } from '../src/format.ts';
-import type { Snapshot } from '../src/bol/types.ts';
+import type { Snapshot } from '../src/orders.ts';
 import type { Settings } from '../src/db.ts';
 
 const settings: Settings = {
@@ -14,11 +14,11 @@ const settings: Settings = {
   signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', numberFormat: '{YYYY}-{NUMBER:4}',
 };
 const snap: Snapshot = {
-  id: 's1', createdAt: 0, orderId: 'A000TEST', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'],
+  id: 's1', createdAt: 0, orderId: 'A000TEST', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'],
   customer: { name: 'Jan Jansen', street: 'Klantlaan 2', postalCode: '5678 CD', city: "'s-Hertogenbosch", countryCode: 'NL' },
   items: [
-    { orderItemId: '1', ean: '1111111111111', title: 'Widget Müller', unitPrice: 1000, totalPrice: 3000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
-    { orderItemId: '2', ean: '2222222222222', title: 'Cancelled thing', unitPrice: 500, totalPrice: 500, quantity: 1, quantityShipped: 0, quantityCancelled: 1 },
+    { orderItemId: '1', code: '1111111111111', title: 'Widget Müller', unitPrice: 1000, totalPrice: 3000, quantity: 3, quantityShipped: 2, quantityCancelled: 1, shipDate: '2026-11-03' },
+    { orderItemId: '2', code: '2222222222222', title: 'Cancelled thing', unitPrice: 500, totalPrice: 500, quantity: 1, quantityShipped: 0, quantityCancelled: 1 },
   ],
   thumbnails: {},
 };
@@ -39,8 +39,14 @@ test('keeps apostrophes and diacritics readable', () => {
   assert.ok(h.includes('Müller'));
 });
 test('escapes attribute values', () => {
-  const h = render({ snapshot: { thumbnails: { '1111111111111': 'data:x" onerror="y' } } });
+  const h = render({ snapshot: { thumbnails: { '1': 'data:x" onerror="y' } } });
   assert.ok(h.includes('&quot; onerror=&quot;y') && !h.includes('" onerror="'));
+});
+test('thumbnail is looked up by order item id', () => {
+  const h = render({ snapshot: { thumbnails: { '1': 'data:image/png;base64,AA' } } });
+  const rows = h.split('<tr>');
+  assert.ok(rows.some((r) => r.includes('data:image/png;base64,AA') && r.includes('Widget')));
+  assert.ok(!rows.some((r) => r.includes('data:image/png;base64,AA') && r.includes('Cancelled thing')));
 });
 test('T.a.v. only with company and a contact name', () => {
   assert.ok(!render().includes('T.a.v.'));

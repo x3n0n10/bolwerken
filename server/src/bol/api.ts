@@ -1,6 +1,7 @@
 import { localDate } from '../format.ts';
 import type { BolClient } from './client.ts';
-import type { Customer, InvoiceRequest, OrderData, OrderItem } from './types.ts';
+import type { InvoiceRequest } from './types.ts';
+import type { Customer, OrderData, OrderItem } from '../orders.ts';
 
 // All bol v10 field names live in this file.
 type Party = { firstName?: string; surname?: string; company?: string; vatNumber?: string; orderReference?: string;
@@ -53,7 +54,7 @@ export class BolApi {
       const dates = shipments.filter((x) => x.shipmentItems?.some((si) => si.orderItemId === i.orderItemId))
         .map((x) => x.shipmentDateTime).filter((d): d is string => !!d);
       const item: OrderItem = {
-        orderItemId: i.orderItemId, ean: i.product?.ean ?? '', title: i.product?.title ?? '',
+        orderItemId: i.orderItemId, code: i.product?.ean ?? '', title: i.product?.title ?? '',
         unitPrice: Math.round(i.unitPrice * 100), totalPrice: Math.round(i.totalPrice * 100), quantity: i.quantity,
         quantityShipped: i.quantityShipped, quantityCancelled: i.quantityCancelled,
       };
@@ -62,7 +63,7 @@ export class BolApi {
       if (last) item.shipDate = localDate(last, this.#tz);
       return item;
     });
-    return { orderId: order.orderId, orderDate: order.orderPlacedDateTime, customer: toCustomer(order),
+    return { orderId: order.orderId, platform: 'bol', orderDate: order.orderPlacedDateTime, rankedAt: order.orderPlacedDateTime, customer: toCustomer(order),
       items, shipmentIds: shipments.map((x) => x.shipmentId) };
   }
 
@@ -126,14 +127,6 @@ export class BolApi {
 }
 
 const STATUS = new Map<string, 'pending' | 'success' | 'failure'>([['PENDING', 'pending'], ['SUCCESS', 'success']]);
-
-export const invoiceableItems = (o: OrderData): OrderItem[] => o.items.filter((i) => i.quantityShipped > 0);
-
-// Distinct ship dates, oldest first.
-export const shipDates = (items: OrderItem[]): string[] =>
-  [...new Set(items.map((i) => i.shipDate).filter((d): d is string => !!d))].sort();
-
-export const latestShipDate = (items: OrderItem[]): string | undefined => shipDates(items).at(-1);
 
 // Items still waiting to ship (neither shipped nor cancelled in full).
 export const unshippedCount = (o: OrderData): number =>

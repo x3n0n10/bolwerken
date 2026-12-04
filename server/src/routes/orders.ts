@@ -31,7 +31,9 @@ export function ordersRouter({ db, api, thumbs, snapshots, orderSync }: Pick<Ser
     const orderId = normalizeOrderId(req.params.orderId);
     if (!ORDER_ID_RE.test(orderId)) { res.status(400).json({ error: 'Ongeldig bestelnummer' }); return; }
     const order = await api.getOrder(orderId);
-    const snap = snapshots.put(order, await thumbs.getMany(order.items.map((i) => i.ean)));
+    const byCode = await thumbs.getMany(order.items.map((i) => i.code));
+    const thumbnails = Object.fromEntries(order.items.flatMap((i) => byCode[i.code] ? [[i.orderItemId, byCode[i.code]!]] : []));
+    const snap = snapshots.put(order, thumbnails);
     const { id: _id, createdAt: _c, ...rest } = snap;
     res.json({ snapshotId: snap.id, order: rest, existingInvoice: invoiced([order.orderId]).get(order.orderId) ?? null, unshippedCount: unshippedCount(order) });
   });

@@ -1,5 +1,6 @@
 import type { Config } from './tz.ts';
-import type { InvoiceRequest, Snapshot } from '../../server/src/bol/types.ts';
+import type { Snapshot } from '../../server/src/orders.ts';
+import type { InvoiceRequest } from '../../server/src/bol/types.ts';
 import { normalizeOrderId } from '../../server/src/bol/api.ts';
 import type { aggregate, listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
 

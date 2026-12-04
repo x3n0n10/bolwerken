@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
 import { AssetCache } from '../src/assets.ts';
 import { BolError, BolNotFoundError } from '../src/bol/client.ts';
-import type { OrderData } from '../src/bol/types.ts';
+import type { OrderData } from '../src/orders.ts';
 import { loadConfig } from '../src/config.ts';
 import { listInvoices, listUploads, openDb, saveSettings, type Db } from '../src/db.ts';
 import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
@@ -19,14 +19,14 @@ let renderer: Renderer;
 before(async () => { renderer = await Renderer.launch(loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', ...process.env })); });
 after(() => renderer.close());
 
-const item = (id: string, shipped: number) => ({ orderItemId: id, ean: '8712345678901', title: 'Voorbeeldproduct', unitPrice: 1299, totalPrice: 1299,
+const item = (id: string, shipped: number) => ({ orderItemId: id, code: '8712345678901', title: 'Voorbeeldproduct', unitPrice: 1299, totalPrice: 1299,
   quantity: 1, quantityShipped: shipped, quantityCancelled: 0, shipDate: '2026-11-04' });
 const orders: Record<string, OrderData> = {
-  '1000001': { orderId: '1000001', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000001': { orderId: '1000001', platform: 'bol', rankedAt: '2026-11-01T10:00:00+01:00', orderDate: '2026-11-01T10:00:00+01:00', customer: { name: 'Jan Jansen', street: 'Voorbeeldstraat 1', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI1', 1)], shipmentIds: ['S1', 'S2'] },
-  '1000002': { orderId: '1000002', orderDate: '2026-11-02T10:00:00+01:00', customer: { name: 'Piet Pietersen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 2', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000002': { orderId: '1000002', platform: 'bol', rankedAt: '2026-11-02T10:00:00+01:00', orderDate: '2026-11-02T10:00:00+01:00', customer: { name: 'Piet Pietersen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 2', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI2', 1)], shipmentIds: ['S3'] },
-  '1000003': { orderId: '1000003', orderDate: '2026-11-03T10:00:00+01:00', customer: { name: 'Kees Klein', street: 'Voorbeeldstraat 3', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
+  '1000003': { orderId: '1000003', platform: 'bol', rankedAt: '2026-11-03T10:00:00+01:00', orderDate: '2026-11-03T10:00:00+01:00', customer: { name: 'Kees Klein', street: 'Voorbeeldstraat 3', postalCode: '1234AB', city: 'Amsterdam', countryCode: 'NL' },
     items: [item('OI3', 0)], shipmentIds: [] },
 };
 const api = {
@@ -101,7 +101,7 @@ test('missing offset refuses with 409', async () => {
 test('order before the indexed period refuses with 409; empty index with 503', async () => {
   const t = setup();
   const get = t.deps.snapshots.get.bind(t.deps.snapshots);
-  t.deps.snapshots.get = (id) => id === 'old' ? { ...orders['1000001'], orderId: '1000008', orderDate: '2026-08-01T10:00:00Z', id, createdAt: 0, thumbnails: {} } : get(id);
+  t.deps.snapshots.get = (id) => id === 'old' ? { ...orders['1000001'], orderId: '1000008', platform: 'bol', rankedAt: '2026-08-01T10:00:00Z', orderDate: '2026-08-01T10:00:00Z', id, createdAt: 0, thumbnails: {} } : get(id);
   const old = await t.post('/api/snapshots/old/confirm', {});
   assert.equal(old.status, 409);
   assert.equal((await old.json()).error, 'Deze bestelling is van vóór de periode die de app kent; het nummer kan niet bepaald worden');
@@ -238,7 +238,7 @@ test('preview shows the same number and writes nothing', async () => {
 
 test('order placed 2026-12-31T23:30Z numbered in 2027', async () => {
   const t = setup();
-  t.deps.snapshots.get = () => ({ ...orders['1000001'], orderId: '1000009', orderDate: '2026-12-31T23:30:00Z', id: 's', createdAt: 0, thumbnails: {} });
+  t.deps.snapshots.get = () => ({ ...orders['1000001'], orderId: '1000009', platform: 'bol', rankedAt: '2026-12-31T23:30:00Z', orderDate: '2026-12-31T23:30:00Z', id: 's', createdAt: 0, thumbnails: {} });
   const r = await confirmInvoice(t.deps, 's', new Date('2027-03-01T12:00:00+01:00'));
   assert.equal(r.invoiceNumber, '2027-0001');
   t.close();

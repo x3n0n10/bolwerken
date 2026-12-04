@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { OrderData, Snapshot } from './bol/types.ts';
+import type { OrderData, Snapshot } from './orders.ts';
 
 export class SnapshotStore {
   private map = new Map<string, Snapshot>();
