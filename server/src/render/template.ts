@@ -1,5 +1,5 @@
 import { DEFAULTS, type Settings } from '../db.ts';
-import type { OrderItem, Snapshot } from '../orders.ts';
+import type { OrderItem, PlatformId, Snapshot } from '../orders.ts';
 import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shippedLineTotal, shownUnitPrice, VAT_PERCENT } from '../money.ts';
 import { formatDate, formatEuro } from '../format.ts';
 import { chargeRows } from '../invoiceLines.ts';
@@ -59,7 +59,7 @@ const totals = (i: InvoiceInput, items: OrderItem[]) => {
 
 const para = (cls: string, text: string) => text ? `<p class="${cls}">${esc(text).replace(/\n/g, '<br>')}</p>` : '';
 
-const texts = (s: Settings) => `<section class="texts">${para('payment', s.paymentLine)}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
+const texts = (s: Settings, platform: PlatformId) => `<section class="texts">${para('payment', s.platforms[platform].paymentLine)}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
 
 const CSS = (accent: string) => `
 @page{size:A4}
@@ -91,5 +91,5 @@ export function renderInvoiceHtml(i: InvoiceInput): string {
   const accent = /^#[0-9a-fA-F]{6}$/.test(i.settings.accentColor) ? i.settings.accentColor : DEFAULTS.accentColor;
   const items = invoiceableItems(i.snapshot);
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Factuur ${esc(i.invoiceNumber)}</title><style>${i.fontCss}${CSS(accent)}</style></head><body>` +
-    `${i.preview ? '<div class="watermark">VOORBEELD</div>' : ''}${header(i)}<h1>Factuur</h1>${parties(i, items)}${para('header-text', i.settings.headerText)}${itemsTable(i, items)}${totals(i, items)}${texts(i.settings)}</body></html>`;
+    `${i.preview ? '<div class="watermark">VOORBEELD</div>' : ''}${header(i)}<h1>Factuur</h1>${parties(i, items)}${para('header-text', i.settings.headerText)}${itemsTable(i, items)}${totals(i, items)}${texts(i.settings, i.snapshot.platform)}</body></html>`;
 }

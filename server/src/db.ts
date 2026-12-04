@@ -2,7 +2,7 @@ import { chmodSync, closeSync, mkdirSync, openSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { validateFormat } from './numbering.ts';
-import type { PlatformId } from './orders.ts';
+import { PLATFORM_IDS, type PlatformId } from './orders.ts';
 
 export type Db = DatabaseSync;
 
@@ -11,12 +11,13 @@ export type Settings = {
   kvk: string; btw: string; iban: string; email: string;
   extraLines: string[]; logoFile: string | null;
   font: string; customFontFile: string | null; accentColor: string;
-  headerText: string; paymentLine: string; thankYouText: string; closingText: string;
-  signatureName: string; footerText: string; numberFormat: string;
+  headerText: string; thankYouText: string; closingText: string;
+  signatureName: string; footerText: string;
+  platforms: Record<PlatformId, { numberFormat: string; paymentLine: string }>;
 };
 
 export const TEXT_KEYS = ['companyName', 'street', 'postalCode', 'city', 'kvk', 'btw', 'iban', 'email',
-  'headerText', 'paymentLine', 'thankYouText', 'closingText', 'signatureName', 'footerText'] as const;
+  'headerText', 'thankYouText', 'closingText', 'signatureName', 'footerText'] as const;
 export type UploadStatus = 'none' | 'processing' | 'success' | 'failed';
 export type InvoiceRow = {
   id: number; platform: PlatformId; invoice_number: string; order_number: string;
@@ -30,9 +31,12 @@ export type UploadRow = {
 export const DEFAULTS: Settings = {
   companyName: '', street: '', postalCode: '', city: '', kvk: '', btw: '', iban: '', email: '',
   extraLines: [], logoFile: null, font: 'inter', customFontFile: null, accentColor: '#1f4e79',
-  headerText: '', paymentLine: 'Betaald via bol.com', thankYouText: 'Hartelijk dank voor uw aankoop.',
+  headerText: '', thankYouText: 'Hartelijk dank voor uw aankoop.',
   closingText: 'Met vriendelijke groet,', signatureName: '', footerText: '',
-  numberFormat: '{YYYY}-{NUMBER:4}',
+  platforms: {
+    bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' },
+    woo: { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' },
+  },
 };
 
 const SCHEMA = `
@@ -119,10 +123,20 @@ function addPlatforms(db: Db, path: string): void {
 
 export function getSettings(db: Db): Settings {
   const s: Record<string, unknown> = { ...DEFAULTS };
+  const old: Record<string, unknown> = {}; // numberFormat/paymentLine, stored before platforms
   for (const r of db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]) {
     if (Object.hasOwn(DEFAULTS, r.key)) s[r.key] = JSON.parse(r.value);
+    else if (r.key === 'numberFormat' || r.key === 'paymentLine') old[r.key] = JSON.parse(r.value);
   }
-  if (validateFormat(s.numberFormat as string)) s.numberFormat = DEFAULTS.numberFormat; // stored before a year became mandatory
+  const platforms = {} as Settings['platforms'];
+  for (const id of PLATFORM_IDS) {
+    const legacy = id === 'bol' && s.platforms === DEFAULTS.platforms ? old : {};
+    const p: Settings['platforms'][PlatformId] = { ...DEFAULTS.platforms[id], ...(s.platforms as Partial<Settings['platforms']>)[id], ...legacy } as Settings['platforms'][PlatformId];
+    for (const k of ['numberFormat', 'paymentLine'] as const) if (typeof p[k] !== 'string') p[k] = DEFAULTS.platforms[id][k];
+    if (validateFormat(p.numberFormat)) p.numberFormat = DEFAULTS.platforms[id].numberFormat; // stored before a year became mandatory
+    platforms[id] = p;
+  }
+  s.platforms = platforms;
   return s as Settings;
 }
 

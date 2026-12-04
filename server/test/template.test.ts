@@ -4,14 +4,14 @@ import { renderInvoiceHtml } from '../src/render/template.ts';
 import { computeTotals } from '../src/money.ts';
 import { formatEuro } from '../src/format.ts';
 import type { Snapshot } from '../src/orders.ts';
-import type { Settings } from '../src/db.ts';
+import { DEFAULTS, type Settings } from '../src/db.ts';
 
 const settings: Settings = {
   companyName: 'Voorbeeld BV', street: 'Teststraat 1', postalCode: '1234 AB', city: 'Teststad',
   kvk: '12345678', btw: 'NL123456789B01', iban: 'NL00TEST0123456789', email: 'info@example.com',
   extraLines: ['Open ma-vr'], logoFile: null, font: 'inter', customFontFile: null, accentColor: '#1f4e79',
-  headerText: 'Header tekst', paymentLine: 'Betaald via bol.com', thankYouText: 'Dank u wel', closingText: 'Groet,',
-  signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', numberFormat: '{YYYY}-{NUMBER:4}',
+  headerText: 'Header tekst', thankYouText: 'Dank u wel', closingText: 'Groet,',
+  signatureName: 'J. Voorbeeld', footerText: 'Footer tekst', platforms: DEFAULTS.platforms,
 };
 const snap: Snapshot = {
   id: 's1', createdAt: 0, orderId: 'A000TEST', platform: 'bol', rankedAt: '2026-11-01T10:00:00Z', orderDate: '2026-11-01T10:00:00Z', shipmentIds: ['x'], charges: [],
@@ -102,4 +102,11 @@ test('charge rows follow the items', () => {
 test('labels come from the platform', () => {
   const h = render({ labels: { order: 'Bestelnummer webshop', code: 'Artikelcode' } });
   assert.ok(h.includes('Bestelnummer webshop') && h.includes('Artikelcode') && !h.includes('Bestelnummer bol'));
+});
+
+test('payment line follows the order platform', () => {
+  assert.match(render().toString(), /Betaald via bol\.com/);
+  const woo = render({ snapshot: { platform: 'woo' } });
+  assert.match(woo, /Betaald via de webshop/);
+  assert.doesNotMatch(woo, /Betaald via bol\.com/);
 });

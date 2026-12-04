@@ -14,11 +14,20 @@ const addInvoice = (db: Db, n: number, order = `ORD${n}`, platform: PlatformId =
 const up = (db: Db, invoiceId: number, shipmentId: string, status: UploadStatus) =>
   upsertUpload(db, { invoice_id: invoiceId, shipment_id: shipmentId, status, process_id: null, updated_at: 'now' });
 
+test('legacy number format and payment line become bol settings', () => {
+  const db = openDb(':memory:');
+  const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)');
+  put.run('numberFormat', JSON.stringify('F{YYYY}-{NUMBER:5}')); put.run('paymentLine', JSON.stringify('x'));
+  const p = getSettings(db).platforms;
+  assert.deepEqual(p.bol, { numberFormat: 'F{YYYY}-{NUMBER:5}', paymentLine: 'x' });
+  assert.deepEqual(p.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' });
+});
+
 test('settings: defaults, merged patch, extraLines array', () => {
   const db = openDb(':memory:');
   const d = getSettings(db);
-  assert.equal(d.paymentLine, 'Betaald via bol.com');
-  assert.equal(d.numberFormat, '{YYYY}-{NUMBER:4}');
+  assert.deepEqual(d.platforms.bol, { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' });
+  assert.deepEqual(d.platforms.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' });
   assert.equal(d.accentColor, '#1f4e79');
   assert.equal(d.font, 'inter');
   assert.deepEqual([d.extraLines, d.logoFile, d.companyName], [[], null, '']);

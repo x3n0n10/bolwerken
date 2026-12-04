@@ -34,7 +34,7 @@ function setup() {
 
 test('PUT: format without {NUMBER -> 400, nothing saved', async () => {
   const t = setup();
-  const r = await t.json('PUT', '/api/settings', { numberFormat: 'INV-{YYYY}', city: 'Elders' });
+  const r = await t.json('PUT', '/api/settings', { platforms: { bol: { numberFormat: 'INV-{YYYY}' } }, city: 'Elders' });
   assert.equal(r.status, 400);
   assert.equal(getSettings(t.db).city, '');
   t.close();
@@ -53,12 +53,12 @@ test('PUT: validation of colour, lengths, extraLines, font; unknown keys ignored
 
 test('PUT: valid change saved; GET reflects it', async () => {
   const t = setup();
-  const r = await t.json('PUT', '/api/settings', { numberFormat: 'F{YY}{NUMBER:3}' });
+  const r = await t.json('PUT', '/api/settings', { platforms: { bol: { numberFormat: 'F{YY}{NUMBER:3}' } } });
   assert.equal(r.status, 200);
-  assert.equal(getSettings(t.db).numberFormat, 'F{YY}{NUMBER:3}');
+  assert.equal(getSettings(t.db).platforms.bol.numberFormat, 'F{YY}{NUMBER:3}');
   const g = await (await fetch(`${t.base}/api/settings`)).json();
   assert.ok(g.fonts.some((f: any) => f.id === 'inter' && f.label === 'Inter'));
-  assert.equal(g.settings.numberFormat, 'F{YY}{NUMBER:3}');
+  assert.equal(g.settings.platforms.bol.numberFormat, 'F{YY}{NUMBER:3}');
   t.close();
 });
 
@@ -79,22 +79,23 @@ test('GET returns numbering state, no next', async () => {
   const t = setup();
   cover(t.db, '2026-06-02');
   const g = await (await fetch(`${t.base}/api/settings`)).json();
-  assert.deepEqual(g.numbering, { coverageStart: '2026-03-05', offsetYear: 2026, offset: null });
+  assert.deepEqual(g.numbering.bol, { coverageStart: '2026-03-05', offsetYear: 2026, offset: null });
+  assert.equal(g.numbering.woo.coverageStart, null);
   assert.equal('next' in g, false);
   t.close();
 });
 
 test('PUT ordersBefore: stored with settings; invalid or not needed -> 400', async () => {
   const t = setup();
-  assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: 5 })).status, 400); // no offsetYear yet
+  assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: 5, platform: 'bol' })).status, 400); // no offsetYear yet
   cover(t.db, '2026-06-02');
-  const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, offsetYear: 2026, city: 'Utrecht' });
+  const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, platform: 'bol', offsetYear: 2026, city: 'Utrecht' });
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).numbering.offset, 87);
+  assert.equal((await r.json()).numbering.bol.offset, 87);
   assert.equal(numberingState(t.db, 'bol').offset, 87);
   for (const bad of [-1, 1.5, '3', null])
-    assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, offsetYear: 2026, city: 'Elders' })).status, 400, String(bad));
-  for (const body of [{ ordersBefore: 9, city: 'Elders' }, { ordersBefore: 9, offsetYear: 2025, city: 'Elders' }])
+    assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, platform: 'bol', offsetYear: 2026, city: 'Elders' })).status, 400, String(bad));
+  for (const body of [{ ordersBefore: 9, platform: 'bol', city: 'Elders' }, { ordersBefore: 9, platform: 'bol', offsetYear: 2025, city: 'Elders' }])
     assert.equal((await t.json('PUT', '/api/settings', body)).status, 409);
   assert.equal(getSettings(t.db).city, 'Utrecht');
   assert.equal(numberingState(t.db, 'bol').offset, 87);
@@ -112,7 +113,29 @@ test('number-example: current year, sequence 100; format without year -> 400', a
 test('getSettings falls back to the default format when the stored one has no year', () => {
   const db = openDb(':memory:');
   db.prepare("INSERT INTO settings (key, value) VALUES ('numberFormat', ?)").run(JSON.stringify('INV-{NUMBER:4}'));
-  assert.equal(getSettings(db).numberFormat, DEFAULTS.numberFormat);
+  assert.equal(getSettings(db).platforms.bol.numberFormat, DEFAULTS.platforms.bol.numberFormat);
+});
+
+test('identical formats are refused', async () => {
+  const t = setup();
+  for (const platforms of [{ woo: { numberFormat: '{YYYY}-{NUMBER:4}' } }, { bol: { numberFormat: 'W{YYYY}-{NUMBER:4}' } }]) {
+    const r = await t.json('PUT', '/api/settings', { platforms, city: 'Elders' });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, 'Elk platform heeft een eigen nummerformaat nodig');
+  }
+  assert.equal(getSettings(t.db).city, '');
+  t.close();
+});
+
+test('woo format is saved and used', async () => {
+  const t = setup();
+  const r = await t.json('PUT', '/api/settings', { platforms: { woo: { numberFormat: 'WC{YY}{NUMBER:3}', paymentLine: 'Via de shop' } } });
+  assert.equal(r.status, 200);
+  const s = getSettings(t.db).platforms;
+  assert.deepEqual(s.woo, { numberFormat: 'WC{YY}{NUMBER:3}', paymentLine: 'Via de shop' });
+  assert.deepEqual(s.bol, DEFAULTS.platforms.bol);
+  assert.equal((await t.json('PUT', '/api/settings', { platforms: { woo: { numberFormat: 'WC{NUMBER:3}' } } })).status, 400);
+  t.close();
 });
 
 test('logo: stored under generated name, old removed, DELETE clears', async () => {

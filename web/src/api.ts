@@ -1,5 +1,5 @@
 import type { Config } from './tz.ts';
-import type { Snapshot } from '../../server/src/orders.ts';
+import type { PlatformId, Snapshot } from '../../server/src/orders.ts';
 import type { InvoiceRequest } from '../../server/src/bol/types.ts';
 import { normalizeOrderId } from '../../server/src/bol/api.ts';
 import type { aggregate, listInvoices, InvoiceRow, Settings, UploadRow } from '../../server/src/db.ts';
@@ -14,7 +14,7 @@ export type OrderView = { snapshotId: string; order: Omit<Snapshot, 'id' | 'crea
 export type InvoiceListItem = ReturnType<typeof listInvoices>[number];
 export type InvoiceDetail = InvoiceRow & { uploads: UploadRow[]; uploadStatus: ReturnType<typeof aggregate>; requested: boolean };
 export type SettingsView = { settings: Settings; fonts: { id: string; label: string }[];
-  numbering: { coverageStart: string | null; offsetYear: number | null; offset: number | null } };
+  numbering: Record<PlatformId, { coverageStart: string | null; offsetYear: number | null; offset: number | null }> };
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(`/api${path}`, init).catch((e) => {
@@ -49,7 +49,7 @@ export const getInvoices = () => json<InvoiceListItem[]>('/invoices');
 export const getInvoice = (n: string) => json<InvoiceDetail>(`/invoices/${num(n)}`);
 export const upload = (n: string) => json<{ uploads: UploadRow[] }>(`/invoices/${num(n)}/upload`, { method: 'POST' });
 export const getSettings = () => json<SettingsView>('/settings');
-export const saveSettings = (patch: Partial<Settings> & { ordersBefore?: number; offsetYear?: number }) =>
+export const saveSettings = (patch: Partial<Settings> & { ordersBefore?: number; offsetYear?: number; platform?: PlatformId }) =>
   json<SettingsView>('/settings', post(patch, 'PUT'));
 export const numberExample = (format: string) => json<{ formatted: string }>(`/settings/number-example?format=${num(format)}`);
 const file = <T>(path: string, f: File) => json<T>(path, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });

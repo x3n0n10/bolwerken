@@ -67,7 +67,7 @@ export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = ne
   const snap = snapshotOrThrow(deps, snapshotId);
   if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError();
   const settings = getSettings(deps.db);
-  return renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, await invoiceNumberFor(deps, snap, settings.numberFormat), now, true);
+  return renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat), now, true);
 }
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
@@ -94,7 +94,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const total = invoiceTotals(items, snap.charges).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
-  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.numberFormat);
+  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
   const final = join(config.invoicesDir, invoiceFileName(invoiceNumber));
   // e.g. a PDF left from an older format or a reset database: refuse rather than inherit it
   if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
