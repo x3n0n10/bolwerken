@@ -35,7 +35,7 @@ export const DEFAULTS: Settings = {
   closingText: 'Met vriendelijke groet,', signatureName: '', footerText: '',
   platforms: {
     bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' },
-    woo: { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' },
+    woo: { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via {METHOD}' },
   },
 };
 

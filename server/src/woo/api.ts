@@ -12,6 +12,7 @@ type RawLine = { id: number; name: string; quantity: number; sku?: string; globa
   product_id?: number; variation_id?: number; image?: { src?: string } };
 type RawOrder = { id: number; number: string; status: string; total: string; date_created_gmt: string; date_paid_gmt: string | null;
   date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
+  payment_method_title?: string; shipping_lines?: { method_title?: string }[]; meta_data?: { key: string; value: unknown }[];
   fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
 type RawRefund = { line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
 
@@ -34,6 +35,13 @@ function toCustomer(b: Address = {}): Customer {
     postalCode: b.postcode ?? '', city: b.city ?? '', countryCode: b.country ?? '' };
   if (b.company) c.company = b.company;
   return c;
+}
+
+// The shipment-tracking plugin's latest valid ship date (unix seconds, as a string), as a local date.
+function latestTrackingShipDate(meta: RawOrder['meta_data'], tz: string): string | undefined {
+  const shipped = Math.max(0, ...[meta?.find((m) => m.key === '_wc_shipment_tracking_items')?.value].flat()
+    .map((t) => Number((t as { date_shipped?: unknown } | null)?.date_shipped)).filter(Number.isFinite));
+  return shipped ? localDate(new Date(shipped * 1000).toISOString(), tz) : undefined;
 }
 
 export class WooApi {
@@ -59,7 +67,8 @@ export class WooApi {
     }
 
     let removedItemValue = 0;
-    const shipDate = o.date_completed_gmt ? localDate(gmt(o.date_completed_gmt), this.#tz) : undefined;
+    const shipDate = latestTrackingShipDate(o.meta_data, this.#tz) // else when the order was completed
+      ?? (o.date_completed_gmt ? localDate(gmt(o.date_completed_gmt), this.#tz) : undefined);
     const items = o.line_items.map((l) => {
       const totalPrice = cents(l.total, l.total_tax);
       const gone = Math.min(refunded.get(String(l.id)) ?? 0, l.quantity);
@@ -79,7 +88,8 @@ export class WooApi {
     if (cents(o.total) !== items.reduce((s, i) => s + i.totalPrice, shipping)) {
       throw new WooError(422, 'Het totaal van deze bestelling klopt niet met de regels; bolwerken kan deze bestelling nog niet factureren');
     }
-    if (shipping > 0) charges.push({ label: 'Verzendkosten', amount: shipping });
+    const methods = (o.shipping_lines ?? []).map((l) => l.method_title?.trim()).filter(Boolean).join(', ');
+    if (shipping > 0) charges.push({ label: methods || 'Verzendkosten', amount: shipping });
     // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
     // become a negative line, units refunded for less than their value a positive correction.
     const totalRefunded = (o.refunds ?? []).reduce((s, r) => s + Math.abs(cents(r.total)), 0);
@@ -87,8 +97,9 @@ export class WooApi {
     if (rest >= 1) charges.push({ label: 'Terugbetaling', amount: -rest });
     if (rest <= -1) charges.push({ label: 'Correctie terugbetaling', amount: -rest });
 
+    const method = o.payment_method_title?.trim();
     return { orderId: id, platform: 'woo', orderDate: gmt(o.date_created_gmt), rankedAt: gmt(o.date_paid_gmt!), customer: toCustomer(o.billing),
-      items, charges, shipmentIds: [] };
+      items, charges, shipmentIds: [], ...(method && { paymentMethod: method }) };
   }
 
   async listPaidOrdersModifiedAfter(isoUtc: string): Promise<{ orderId: string; rankedAt: string }[]> {

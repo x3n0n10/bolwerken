@@ -10,4 +10,5 @@
  "line_items":[{"id":101,"name":"Voorbeeld product","product_id":501,"variation_id":0,"quantity":3,"tax_class":"","subtotal":"61.86","subtotal_tax":"12.99","total":"61.86","total_tax":"12.99","taxes":[{"id":1,"total":"12.99","subtotal":"12.99"}],"meta_data":[],"sku":"VB-001","global_unique_id":"8712345678901","price":20.62,"image":{"id":601,"src":"https://shop.example.com/wp-content/uploads/voorbeeld.jpg"},"parent_name":null}],
  "tax_lines":[{"id":201,"rate_code":"NL-BTW-1","rate_id":1,"label":"BTW","compound":false,"tax_total":"12.99","shipping_tax_total":"0.86","rate_percent":21}],
  "shipping_lines":[{"id":301,"method_title":"PostNL","method_id":"flat_rate","instance_id":"1","total":"4.09","total_tax":"0.86","taxes":[{"id":1,"total":"0.86","subtotal":""}],"meta_data":[]}],
+ "meta_data":[{"id":1,"key":"_example_flag","value":"1"},{"id":2,"key":"_wc_shipment_tracking_items","value":[{"tracking_provider":"postnl","tracking_number":"3SEXAMPLE1","date_shipped":"1795521600","tracking_id":"a1"},{"tracking_provider":"postnl","tracking_number":"3SEXAMPLE0","date_shipped":"1795255200","tracking_id":"a0"}]}],
  "fee_lines":[],"coupon_lines":[],"refunds":[]}

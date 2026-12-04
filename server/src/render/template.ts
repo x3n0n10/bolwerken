@@ -59,7 +59,7 @@ const totals = (i: InvoiceInput, items: OrderItem[]) => {
 
 const para = (cls: string, text: string) => text ? `<p class="${cls}">${esc(text).replace(/\n/g, '<br>')}</p>` : '';
 
-const texts = (s: Settings, platform: PlatformId) => `<section class="texts">${para('payment', s.platforms[platform].paymentLine)}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
+const texts = (s: Settings, snap: Snapshot) => `<section class="texts">${para('payment', s.platforms[snap.platform].paymentLine.replaceAll('{METHOD}', snap.paymentMethod ?? 'de webshop'))}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
 
 const CSS = (accent: string) => `
 @page{size:A4}
@@ -91,5 +91,5 @@ export function renderInvoiceHtml(i: InvoiceInput): string {
   const accent = /^#[0-9a-fA-F]{6}$/.test(i.settings.accentColor) ? i.settings.accentColor : DEFAULTS.accentColor;
   const items = invoiceableItems(i.snapshot);
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Factuur ${esc(i.invoiceNumber)}</title><style>${i.fontCss}${CSS(accent)}</style></head><body>` +
-    `${i.preview ? '<div class="watermark">VOORBEELD</div>' : ''}${header(i)}<h1>Factuur</h1>${parties(i, items)}${para('header-text', i.settings.headerText)}${itemsTable(i, items)}${totals(i, items)}${texts(i.settings, i.snapshot.platform)}</body></html>`;
+    `${i.preview ? '<div class="watermark">VOORBEELD</div>' : ''}${header(i)}<h1>Factuur</h1>${parties(i, items)}${para('header-text', i.settings.headerText)}${itemsTable(i, items)}${totals(i, items)}${texts(i.settings, i.snapshot)}</body></html>`;
 }

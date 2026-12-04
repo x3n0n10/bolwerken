@@ -199,7 +199,7 @@ test('sample-preview of a woo-only setup uses the Woo labels, payment line and n
   try {
     assert.equal((await t.json('POST', '/api/settings/sample-preview', {})).status, 200);
     const year = localDate(new Date().toISOString(), t.config.tz).slice(0, 4);
-    for (const s of ['Bestelnummer webshop', 'Artikelcode', 'Betaald via de webshop', `W${year}-0100`]) assert.ok(html.includes(s), s);
+    for (const s of ['Bestelnummer webshop', 'Artikelcode', 'Betaald via iDEAL', `W${year}-0100`]) assert.ok(html.includes(s), s);
     for (const s of ['Bestelnummer bol', 'EAN', 'bol.com']) assert.ok(!html.includes(s), s);
   } finally { t.close(); }
 });

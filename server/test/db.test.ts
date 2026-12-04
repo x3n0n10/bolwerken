@@ -20,14 +20,14 @@ test('legacy number format and payment line become bol settings', () => {
   put.run('numberFormat', JSON.stringify('F{YYYY}-{NUMBER:5}')); put.run('paymentLine', JSON.stringify('x'));
   const p = getSettings(db).platforms;
   assert.deepEqual(p.bol, { numberFormat: 'F{YYYY}-{NUMBER:5}', paymentLine: 'x' });
-  assert.deepEqual(p.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' });
+  assert.deepEqual(p.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via {METHOD}' });
 });
 
 test('settings: defaults, merged patch, extraLines array', () => {
   const db = openDb(':memory:');
   const d = getSettings(db);
   assert.deepEqual(d.platforms.bol, { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' });
-  assert.deepEqual(d.platforms.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via de webshop' });
+  assert.deepEqual(d.platforms.woo, { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via {METHOD}' });
   assert.equal(d.accentColor, '#1f4e79');
   assert.equal(d.font, 'inter');
   assert.deepEqual([d.extraLines, d.logoFile, d.companyName], [[], null, '']);

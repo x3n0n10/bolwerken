@@ -149,8 +149,18 @@ room for more platforms fit naturally, and most of it is moving existing code.
 - Items: Woo line items. Price per line including VAT is the line total plus its
   tax. Refunded quantities (from the order's refunds) are left off, the way bol's
   cancelled items are.
-- Shipping: one extra line ("Verzendkosten") with shipping total plus shipping
-  tax; hidden when it is €0.
+- Shipping: one extra line with shipping total plus shipping tax; hidden when it
+  is €0. Its label is the shop's shipping method (`shipping_lines[].method_title`,
+  e.g. "DHL (onverzekerd)"), falling back to "Verzendkosten". Shipping amounts
+  are taken as including 21% VAT, also when the shop records no shipping tax
+  (decided by the user 2026-12-04).
+- Payment line: the Woo payment line setting may contain `{METHOD}`, replaced by
+  the order's payment method (`payment_method_title`, e.g. "iDEAL"). The Woo
+  default becomes `Betaald via {METHOD}`; without a method title it reads
+  "de webshop".
+- Delivery date ("Leverdatum"): the latest ship date from the shop's shipment
+  tracking (`_wc_shipment_tracking_items[].date_shipped`), falling back to the
+  order's completion date.
 - Refunds not tied to items (an amount only, or shipping) show as one negative
   line ("Terugbetaling"), so the invoice total still equals what the customer
   paid after refunds.

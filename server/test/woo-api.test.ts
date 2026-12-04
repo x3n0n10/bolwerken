@@ -31,10 +31,10 @@ test('maps a paid order with shipping', async () => {
   assert.equal(o.orderDate, '2026-11-20T09:15:00Z');
   assert.equal(o.rankedAt, '2026-11-20T09:16:00Z');
   assert.deepEqual(o.items, [{ orderItemId: '101', code: '8712345678901', title: 'Voorbeeld product', unitPrice: 2495, totalPrice: 7485,
-    quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-22',
+    quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-24',
     image: { key: 'woo-p501', url: 'https://shop.example.com/wp-content/uploads/voorbeeld.jpg' } }]);
   assert.deepEqual(o.customer, { name: 'Jan Jansen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 12 A', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' });
-  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }]);
   assert.deepEqual(o.shipmentIds, []);
   const variation = { ...fx('woo-order'), line_items: [{ ...fx('woo-order').line_items[0], variation_id: 777 }] };
   assert.equal((await fake({ '/orders/1234': variation }).api.getOrder('1234')).items[0].image?.key, 'woo-v777');
@@ -49,7 +49,7 @@ test('refunded item is left off and an amount-only refund becomes a line', async
   assert.equal(a.quantityShipped, 1);
   assert.equal(a.quantityCancelled, 1);
   assert.equal(o.items.find((i) => i.orderItemId === '112')!.quantityShipped, 1);
-  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Terugbetaling', amount: -200 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Terugbetaling', amount: -200 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 2495 - 200);
 });
 
@@ -59,7 +59,7 @@ test('a unit refunded below its value becomes a positive correction', async () =
   const { api } = fake({ '/orders/1235': order, '/orders/1235/refunds': [refund] });
   const o = await api.getOrder('1235');
   assert.equal(o.items.find((i) => i.orderItemId === '111')!.quantityShipped, 1);
-  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Correctie terugbetaling', amount: 1000 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Correctie terugbetaling', amount: 1000 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 6735 - 1495);
 });
 
@@ -79,7 +79,7 @@ test('a shipping-only refund becomes a refund line equal to the shipping', async
   const { api } = fake({ '/orders/1234': order, '/orders/1234/refunds': [refund] });
   const o = await api.getOrder('1234');
   assert.equal(o.items[0].quantityShipped, 3);
-  assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }, { label: 'Terugbetaling', amount: -495 }]);
+  assert.deepEqual(o.charges, [{ label: 'PostNL', amount: 495 }, { label: 'Terugbetaling', amount: -495 }]);
   assert.equal(invoiceTotals(invoiceableItems(o), o.charges).total, 7980 - 495);
 });
 
@@ -172,4 +172,29 @@ test('paid order list pages through results', async () => {
     { orderId: '10', rankedAt: '2026-12-01T08:00:00Z' }, { orderId: '12', rankedAt: '2026-12-02T09:30:00Z' }]);
   assert.deepEqual(calls.map((c) => c.query), ['1', '2'].map((page) => ({ _fields: 'id,date_paid_gmt', modified_after: '2026-11-30T00:00:00Z', dates_are_gmt: 'true',
     status: 'processing,completed,refunded', per_page: '100', page })));
+});
+
+const wooOrder = (patch: Record<string, unknown>) => fake({ '/orders/1234': { ...fx('woo-order'), ...patch } }).api.getOrder('1234');
+const tracking = (...items: unknown[]) => [{ id: 2, key: '_wc_shipment_tracking_items', value: items }];
+
+test('the shipping charge is labelled with the shop shipping method, falling back to Verzendkosten', async () => {
+  const line = (method_title: string) => ({ id: 1, method_title, method_id: 'flat_rate', total: '4.09', total_tax: '0.86' });
+  assert.equal((await wooOrder({ shipping_lines: [line(' PostNL '), line('Afhalen'), line(' ')] })).charges[0].label, 'PostNL, Afhalen');
+  assert.equal((await wooOrder({ shipping_lines: [] })).charges[0].label, 'Verzendkosten');
+  assert.equal((await wooOrder({ shipping_lines: [line('  ')] })).charges[0].label, 'Verzendkosten');
+});
+
+test('payment method title is mapped, trimmed, and omitted when empty', async () => {
+  assert.equal((await wooOrder({ payment_method_title: ' Creditcard ' })).paymentMethod, 'Creditcard');
+  assert.ok(!('paymentMethod' in await wooOrder({ payment_method_title: ' ' })));
+  assert.ok(!('paymentMethod' in await wooOrder({ payment_method_title: undefined })));
+});
+
+test('ship date is the latest tracking date_shipped, else the completed date; malformed entries are ignored', async () => {
+  const dates = async (patch: Record<string, unknown>) => (await wooOrder(patch)).items.map((i) => i.shipDate);
+  assert.deepEqual(await dates({}), ['2026-11-24']); // fixture: two entries out of order; the latest beats date_completed
+  assert.deepEqual(await dates({ meta_data: [] }), ['2026-11-22']);
+  assert.deepEqual(await dates({ meta_data: tracking({ date_shipped: '1795255200' }, { date_shipped: 'x' }, { date_shipped: '' }, {}, null, { date_shipped: '0' }) }), ['2026-11-21']);
+  assert.deepEqual(await dates({ meta_data: tracking({ date_shipped: 'x' }) }), ['2026-11-22']);
+  assert.deepEqual(await dates({ meta_data: [{ id: 2, key: '_wc_shipment_tracking_items', value: 'oops' }] }), ['2026-11-22']);
 });

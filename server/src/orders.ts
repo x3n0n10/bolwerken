@@ -11,7 +11,7 @@ export interface OrderItem { orderItemId: string; code: string; title: string; u
   image?: { key: string; url: string } /* thumbnail cache key + source, for platforms whose order carries the image */ }
 export interface OrderData { orderId: string; platform: PlatformId; orderDate: string;
   rankedAt: string /* ISO; the numbering rank time (bol: placed time) */; customer: Customer;
-  items: OrderItem[];
+  items: OrderItem[]; paymentMethod?: string /* as the shop names it, e.g. iDEAL; fills {METHOD} in the payment line */;
   charges: { label: string; amount: Cents /* incl. VAT; negative = refund */ }[]; shipmentIds: string[] }
 export interface Snapshot extends OrderData { id: string; createdAt: number;
   thumbnails: Record<string /* orderItemId */, string /* data URI */> }
