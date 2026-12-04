@@ -40,9 +40,15 @@ function toCustomer(b: Address = {}): Customer {
 // The shipment-tracking plugin's latest valid ship date (unix seconds, as a string), as a local date.
 function latestTrackingShipDate(meta: RawOrder['meta_data'], tz: string): string | undefined {
   const shipped = Math.max(0, ...[meta?.find((m) => m.key === '_wc_shipment_tracking_items')?.value].flat()
-    .map((t) => Number((t as { date_shipped?: unknown } | null)?.date_shipped)).filter(Number.isFinite));
-  return shipped ? localDate(new Date(shipped * 1000).toISOString(), tz) : undefined;
+    .map((t) => (t as { date_shipped?: unknown } | null)?.date_shipped)
+    .filter((v): v is string => typeof v === 'string')
+    .map(Number).filter((n) => Number.isFinite(new Date(n * 1000).getTime())));
+  return shipped > 0 ? localDate(new Date(shipped * 1000).toISOString(), tz) : undefined;
 }
+
+// Woo titles come HTML-escaped; the template escapes again. &amp; last so "&amp;lt;" stays "&lt;".
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'" };
+const decode = (t?: string) => (t ?? '').replace(/&(?:lt|gt|quot|#0?39);/g, (e) => ENTITIES[e]).replaceAll('&amp;', '&').trim();
 
 export class WooApi {
   #c: WooClient;
@@ -88,7 +94,7 @@ export class WooApi {
     if (cents(o.total) !== items.reduce((s, i) => s + i.totalPrice, shipping)) {
       throw new WooError(422, 'Het totaal van deze bestelling klopt niet met de regels; bolwerken kan deze bestelling nog niet factureren');
     }
-    const methods = (o.shipping_lines ?? []).map((l) => l.method_title?.trim()).filter(Boolean).join(', ');
+    const methods = (o.shipping_lines ?? []).map((l) => decode(l.method_title)).filter(Boolean).join(', ');
     if (shipping > 0) charges.push({ label: methods || 'Verzendkosten', amount: shipping });
     // Dropping refunded units must leave the invoice at what was paid after refunds: amount-only refunds
     // become a negative line, units refunded for less than their value a positive correction.
@@ -97,7 +103,7 @@ export class WooApi {
     if (rest >= 1) charges.push({ label: 'Terugbetaling', amount: -rest });
     if (rest <= -1) charges.push({ label: 'Correctie terugbetaling', amount: -rest });
 
-    const method = o.payment_method_title?.trim();
+    const method = decode(o.payment_method_title);
     return { orderId: id, platform: 'woo', orderDate: gmt(o.date_created_gmt), rankedAt: gmt(o.date_paid_gmt!), customer: toCustomer(o.billing),
       items, charges, shipmentIds: [], ...(method && { paymentMethod: method }) };
   }

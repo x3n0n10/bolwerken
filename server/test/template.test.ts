@@ -115,5 +115,6 @@ test('{METHOD} in the payment line is the order payment method, or de webshop', 
   const line = (paymentMethod?: string) => render({ snapshot: { platform: 'woo', paymentMethod }, settings: { platforms: { ...DEFAULTS.platforms, woo: { ...DEFAULTS.platforms.woo, paymentLine: 'Betaald via {METHOD}' } } } });
   assert.match(line('iDEAL'), /Betaald via iDEAL/);
   assert.match(line(), /Betaald via de webshop/);
+  assert.match(line('Pay $$ $&'), /Betaald via Pay \$\$ \$&amp;/);
   assert.match(render(), /Betaald via bol\.com/);
 });

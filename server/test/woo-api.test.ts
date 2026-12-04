@@ -198,3 +198,15 @@ test('ship date is the latest tracking date_shipped, else the completed date; ma
   assert.deepEqual(await dates({ meta_data: tracking({ date_shipped: 'x' }) }), ['2026-11-22']);
   assert.deepEqual(await dates({ meta_data: [{ id: 2, key: '_wc_shipment_tracking_items', value: 'oops' }] }), ['2026-11-22']);
 });
+
+test('huge or non-string date_shipped values are ignored, not fatal', async () => {
+  const dates = async (...items: unknown[]) => (await wooOrder({ meta_data: tracking(...items) })).items[0].shipDate;
+  assert.equal(await dates({ date_shipped: '99999999999999' }, { date_shipped: '1e20' }, { date_shipped: true }, { date_shipped: 1795255200 }), '2026-11-22');
+  assert.equal(await dates({ date_shipped: '99999999999999' }, { date_shipped: '1795255200' }), '2026-11-21');
+});
+
+test('HTML entities in shop titles are decoded', async () => {
+  const o = await wooOrder({ payment_method_title: 'Pay &amp;lt; &quot;x&quot; it&#039;s', shipping_lines: [{ id: 1, method_title: 'DHL &amp; PostNL' }] });
+  assert.equal(o.charges[0].label, 'DHL & PostNL');
+  assert.equal(o.paymentMethod, 'Pay &lt; "x" it\'s');
+});

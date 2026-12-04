@@ -59,7 +59,7 @@ const totals = (i: InvoiceInput, items: OrderItem[]) => {
 
 const para = (cls: string, text: string) => text ? `<p class="${cls}">${esc(text).replace(/\n/g, '<br>')}</p>` : '';
 
-const texts = (s: Settings, snap: Snapshot) => `<section class="texts">${para('payment', s.platforms[snap.platform].paymentLine.replaceAll('{METHOD}', snap.paymentMethod ?? 'de webshop'))}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
+const texts = (s: Settings, snap: Snapshot) => `<section class="texts">${para('payment', s.platforms[snap.platform].paymentLine.replaceAll('{METHOD}', () => snap.paymentMethod ?? 'de webshop'))}${para('', s.thankYouText)}${para('closing', s.closingText)}${para('sign', s.signatureName)}${para('foot', s.footerText)}</section>`;
 
 const CSS = (accent: string) => `
 @page{size:A4}
