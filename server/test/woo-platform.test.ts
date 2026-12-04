@@ -7,7 +7,7 @@ import { AssetCache } from '../src/assets.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, saveSettings, type Db } from '../src/db.ts';
 import { confirmInvoice } from '../src/invoices.ts';
-import { getMeta, numberingState, orderSequence } from '../src/orderIndex.ts';
+import { getMeta, numberingState, setMeta, orderSequence } from '../src/orderIndex.ts';
 import type { OrderData } from '../src/orders.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 import { createWooPlatform } from '../src/woo/platform.ts';
@@ -60,6 +60,21 @@ test('first sync covers from January last year', async () => {
   assert.equal(getMeta(t.db, 'woo', 'modified_watermark'), '2026-12-04T09:00:00.000Z');
   await t.woo.index.sync();
   assert.equal(t.calls[1], '2026-12-04T08:00:00.000Z');
+});
+
+test('an install indexed under an older rule rescans once from its coverage start', async () => {
+  const t = setup('2026-12-04T09:00:00Z');
+  setMeta(t.db, 'woo', 'coverage_start', '2025-01-01');
+  setMeta(t.db, 'woo', 'modified_watermark', '2026-12-01T00:00:00.000Z');
+  t.api.fail = true;
+  await assert.rejects(t.woo.index.sync(), /down/);
+  assert.equal(getMeta(t.db, 'woo', 'index_rule'), null);
+  t.api.fail = false;
+  await t.woo.index.sync();
+  assert.equal(t.calls[1], '2024-12-31T00:00:00.000Z'); // a failed rescan rescans again
+  assert.equal(getMeta(t.db, 'woo', 'index_rule'), '2');
+  await t.woo.index.sync();
+  assert.equal(t.calls[2], '2026-12-04T08:00:00.000Z');
 });
 
 test('failed sync does not move the watermark', async () => {

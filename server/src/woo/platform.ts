@@ -9,12 +9,13 @@ import { normalizeWooOrderId, type WooApi } from './api.ts';
 type Api = Pick<WooApi, 'getOrder' | 'listPaidOrdersModifiedAfter'>;
 const OVERLAP_MS = 3_600_000; // re-read the last hour: orders saved while the previous run was listing
 const DAY_MS = 86_400_000;
+const INDEX_RULE = '2'; // bump when the paid rule changes: one full rescan (rows are only added or updated, never removed)
 
 // One run of Woo's order index sync: paid orders modified since the previous run (or since January last year on the first run).
 const wooIndexRun = ({ db, api, tz }: { db: Db; api: Pick<Api, 'listPaidOrdersModifiedAfter'>; tz: string }) => async (now: Date): Promise<void> => {
   const watermark = getMeta(db, 'woo', 'modified_watermark');
   let after: number;
-  if (watermark === null) {
+  if (watermark === null || getMeta(db, 'woo', 'index_rule') !== INDEX_RULE) {
     setCoverageStart(db, 'woo', `${Number(localDate(now.toISOString(), tz).slice(0, 4)) - 1}-01-01`);
     const start = getMeta(db, 'woo', 'coverage_start')!; // a failed earlier first run may have stored an older year
     after = Date.parse(`${start}T00:00:00Z`) - DAY_MS; // a day early covers every time zone; numbering ignores orders before coverage
@@ -22,6 +23,7 @@ const wooIndexRun = ({ db, api, tz }: { db: Db; api: Pick<Api, 'listPaidOrdersMo
   const orders = await api.listPaidOrdersModifiedAfter(new Date(after).toISOString());
   upsertOrders(db, 'woo', orders, tz);
   setMeta(db, 'woo', 'modified_watermark', now.toISOString());
+  setMeta(db, 'woo', 'index_rule', INDEX_RULE);
 };
 
 export function createWooPlatform({ db, api, thumbs, tz, now }: {
