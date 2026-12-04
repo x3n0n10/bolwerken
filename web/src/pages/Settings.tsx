@@ -18,7 +18,7 @@ function Appearance() {
   return (
     <Section title="Weergave">
       <Segmented label="Weergave" options={THEMES} value={theme} onChange={(t) => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
-        track="bg-bg text-muted" selected="bg-tint text-on-tint" />
+        track="bg-bg text-muted" thumb="bg-tint" selected="text-on-tint" />
     </Section>
   );
 }

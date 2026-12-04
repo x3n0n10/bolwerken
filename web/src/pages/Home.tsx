@@ -45,7 +45,7 @@ export default function Home() {
         {platforms.length > 1 && (
           <div className="mt-4">
             <Segmented label="Platform" options={PLATFORMS.filter((p) => platforms.some((e) => e.id === p.id)).map((p) => [p.id, p.label])}
-              value={platform} onChange={choose} track="border border-white/30 bg-white/15" selected="bg-white text-hero-1" />
+              value={platform} onChange={choose} track="border border-white/30 bg-white/15" thumb="bg-white" selected="text-hero-1" />
           </div>
         )}
         {platform !== 'vinted' && <form className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/15 p-1.5 focus-within:ring-2 focus-within:ring-white/70" onSubmit={(e) => { e.preventDefault(); if (id) nav(orderPath(platform, id), { viewTransition: true }); }}>
