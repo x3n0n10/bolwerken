@@ -33,7 +33,8 @@ On iPhone or iPad, open the app in Safari and choose Share, then Add to Home Scr
 | `WOO_CONSUMER_SECRET` | unset | WooCommerce REST API consumer secret |
 | `READ_ONLY` | `false` | `true`: the bol client refuses every non-GET request, so nothing is ever uploaded. Use it while trying the app with real credentials |
 | `BOL_DEMO` | `false` | `true`: use bol's demo environment and its demo data |
-| `BOL_DEBUG` | `false` | `true`: log every bol request (method, full URL with query, status) and the body of error responses. No tokens are logged |
+| `PLATFORM_DEBUG` | `false` | `true`: log every bol and WooCommerce request (method, full URL with query, status); for bol also the body of error responses. No tokens or API keys are logged |
+| `BOL_DEBUG` | `false` | Old name of `PLATFORM_DEBUG`; either one turns logging on |
 | `TZ` | `Europe/Amsterdam` | invoice date, and which year an order falls in |
 | `DATA_DIR` | `/data` | SQLite database, logo, fonts |
 | `INVOICES_DIR` | `/invoices` | generated PDFs |

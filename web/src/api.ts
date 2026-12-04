@@ -6,7 +6,8 @@ import type { aggregate, listInvoices, InvoiceRow, Settings, UploadRow } from '.
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.name = 'ApiError'; this.status = status; }
+  body: Record<string, unknown>; // the error response's other fields, e.g. numberChanged
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) { super(message); this.name = 'ApiError'; this.status = status; this.body = body; }
 }
 
 export type OpenRequest = InvoiceRequest & { invoiceNumber?: string };
@@ -23,11 +24,12 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   });
   if (res.ok) return res;
   let message = `Er ging iets mis (${res.status})`;
+  let body: Record<string, unknown> = {};
   try {
-    const body = await res.json();
-    if (typeof body?.error === 'string') message = body.error;
+    body = await res.json() ?? {};
+    if (typeof body.error === 'string') message = body.error;
   } catch { /* not JSON: keep the generic message */ }
-  throw new ApiError(res.status, message);
+  throw new ApiError(res.status, message, body);
 }
 
 const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await send(path, init)).json();
@@ -41,10 +43,13 @@ export const getRequests = (refresh = false, signal?: AbortSignal) => json<OpenR
 // The server normalises per platform (e.g. Woo's #1234); the client only drops whitespace.
 export const getOrder = (platform: PlatformId, id: string, signal?: AbortSignal) =>
   json<OrderView>(`/${platform}/orders/${num(normalizeOrderId(id))}`, { signal });
-export const preview = async (snapshotId: string, signal?: AbortSignal): Promise<Blob> =>
-  (await send(`/snapshots/${num(snapshotId)}/preview`, { method: 'POST', signal })).blob();
-export const confirm = (snapshotId: string) =>
-  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, { method: 'POST' });
+// The number the preview shows goes back with confirm: the server refuses (409) if it has changed since.
+export const preview = async (snapshotId: string, signal?: AbortSignal): Promise<{ pdf: Blob; invoiceNumber: string }> => {
+  const res = await send(`/snapshots/${num(snapshotId)}/preview`, { method: 'POST', signal });
+  return { pdf: await res.blob(), invoiceNumber: decodeURIComponent(res.headers.get('X-Invoice-Number') ?? '') };
+};
+export const confirm = (snapshotId: string, invoiceNumber: string) =>
+  json<{ invoiceNumber: string }>(`/snapshots/${num(snapshotId)}/confirm`, post({ invoiceNumber }));
 export const invoicePdfUrl = (n: string, download = false) => `/api/invoices/${num(n)}/pdf${download ? '?download=1' : ''}`;
 export const getInvoicePdf = async (n: string, signal?: AbortSignal): Promise<Blob> => (await send(`/invoices/${num(n)}/pdf`, { signal })).blob();
 export const getInvoices = () => json<InvoiceListItem[]>('/invoices');

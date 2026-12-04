@@ -14,6 +14,8 @@ export default function Preview() {
   const snapshotId = q.get('s') ?? '';
   const nav = useNavigate();
   const [pdf, setPdf] = useState<Blob | null>(null);
+  const [shown, setShown] = useState(''); // the invoice number in the preview
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(!snapshotId);
   const [busy, setBusy] = useState(false); // confirm request in flight
@@ -27,10 +29,10 @@ export default function Preview() {
     if (!snapshotId) return;
     const ac = new AbortController();
     preview(snapshotId, ac.signal)
-      .then((b) => { setPdf(b); setError(''); })
+      .then((p) => { setPdf(p.pdf); setShown(p.invoiceNumber); })
       .catch((e) => { if (!ac.signal.aborted) fail(e); });
     return () => ac.abort();
-  }, [snapshotId]);
+  }, [snapshotId, reload]);
 
   if (expired) return (
     <div className="space-y-3">
@@ -41,8 +43,13 @@ export default function Preview() {
 
   const confirmNow = async () => {
     setBusy(true);
-    try { nav(invoicePath((await confirm(snapshotId)).invoiceNumber), { viewTransition: true }); }
-    catch (e) { fail(e); setBusy(false); }
+    setError('');
+    try { nav(invoicePath((await confirm(snapshotId, shown)).invoiceNumber), { viewTransition: true }); }
+    catch (e) {
+      fail(e); setBusy(false);
+      // the number moved since the preview: show the current one, keeping the message
+      if (e instanceof ApiError && e.body.numberChanged === true) { setPdf(null); setReload((n) => n + 1); }
+    }
   };
   return (
     <div className="space-y-4">

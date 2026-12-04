@@ -3,7 +3,7 @@ export type Config = {
   woo: { url: string; key: string; secret: string } | null;
   readOnly: boolean;
   bolDemo: boolean;
-  bolDebug: boolean;
+  platformDebug: boolean;
   tz: string;
   dataDir: string;
   invoicesDir: string;
@@ -42,7 +42,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     woo,
     readOnly: flag(env, 'READ_ONLY'),
     bolDemo: flag(env, 'BOL_DEMO'),
-    bolDebug: flag(env, 'BOL_DEBUG'),
+    platformDebug: flag(env, 'PLATFORM_DEBUG') || flag(env, 'BOL_DEBUG'), // BOL_DEBUG: the old name
     tz,
     dataDir: env.DATA_DIR || '/data',
     invoicesDir: env.INVOICES_DIR || '/invoices',

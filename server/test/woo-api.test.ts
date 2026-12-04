@@ -144,6 +144,11 @@ test('order number input', () => {
   assert.equal(normalizeWooOrderId('000'), null);
 });
 
+test('an order without tax lines is accepted', async () => {
+  const { api } = fake({ '/orders/1234': { ...fx('woo-order'), tax_lines: [] } });
+  assert.equal((await api.getOrder('1234')).orderId, '1234');
+});
+
 test('unpaid, fee and mismatched orders are refused', async () => {
   const refused = async (order: unknown, id: string, status: number, message?: string) => {
     const { api } = fake({ [`/orders/${id}`]: order });
@@ -155,6 +160,8 @@ test('unpaid, fee and mismatched orders are refused', async () => {
   await refused({ ...fx('woo-order'), date_paid_gmt: null }, '1234', 409, 'Deze bestelling is nog niet betaald');
   await refused(fx('woo-order-fee'), '1236', 422, 'Deze bestelling heeft extra kosten of een kortingscode; die kan bolwerken nog niet op een factuur zetten');
   await refused({ ...fx('woo-order'), coupon_lines: [{ id: 1, code: 'korting10' }] }, '1234', 422);
+  await refused({ ...fx('woo-order'), tax_lines: [{ ...fx('woo-order').tax_lines[0], rate_percent: 9 }] }, '1234', 422,
+    'Deze bestelling heeft een ander btw-tarief dan 21%; die kan bolwerken nog niet factureren');
   await refused({ ...fx('woo-order'), number: '9999' }, '1234', 409, 'Dit bestelnummer hoort bij een andere bestelling in de webshop');
 });
 

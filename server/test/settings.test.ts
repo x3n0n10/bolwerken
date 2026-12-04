@@ -120,7 +120,8 @@ test('getSettings falls back to the default format when the stored one has no ye
 
 test('identical formats are refused', async () => {
   const t = setup();
-  for (const platforms of [{ woo: { numberFormat: '{YYYY}-{NUMBER:4}' } }, { bol: { numberFormat: 'W{YYYY}-{NUMBER:4}' } }]) {
+  for (const platforms of [{ woo: { numberFormat: '{YYYY}-{NUMBER:4}' } }, { bol: { numberFormat: 'W{YYYY}-{NUMBER:4}' } },
+    { woo: { numberFormat: '{YYYY}/{NUMBER:4}' } }]) { // same file name as bol's {YYYY}-{NUMBER:4}
     const r = await t.json('PUT', '/api/settings', { platforms, city: 'Elders' });
     assert.equal(r.status, 400);
     assert.equal((await r.json()).error, 'Elk platform heeft een eigen nummerformaat nodig');

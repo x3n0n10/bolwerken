@@ -6,7 +6,7 @@ const base = { BOL_CLIENT_ID: 'id', BOL_CLIENT_SECRET: 's' };
 
 test('loadConfig defaults', () => {
   const c = loadConfig(base);
-  assert.deepEqual([c.readOnly, c.bolDemo, c.bolDebug, c.tz, c.dataDir, c.invoicesDir, c.port],
+  assert.deepEqual([c.readOnly, c.bolDemo, c.platformDebug, c.tz, c.dataDir, c.invoicesDir, c.port],
     [false, false, false, 'Europe/Amsterdam', '/data', '/invoices', 3000]);
 });
 test('invalid TZ throws, message names TZ', () => {
@@ -58,4 +58,10 @@ test('woo url must be https', () => {
   for (const url of ['http://shop.example.com', 'shop.example.com', 'ftp://shop.example.com', 'http://localhost.example.com'])
     assert.throws(() => loadConfig({ ...woo, WOO_URL: url }), { message: 'WOO_URL must start with https:// (http:// only for localhost)' });
   assert.equal(loadConfig({ ...woo, WOO_URL: 'http://localhost:8080' }).woo?.url, 'http://localhost:8080');
+});
+test('PLATFORM_DEBUG or its old alias BOL_DEBUG turns on request logging', () => {
+  assert.equal(loadConfig({ ...base, PLATFORM_DEBUG: 'yes' }).platformDebug, true);
+  assert.equal(loadConfig({ ...base, BOL_DEBUG: 'true' }).platformDebug, true);
+  assert.equal(loadConfig({ ...base, PLATFORM_DEBUG: '0', BOL_DEBUG: '0' }).platformDebug, false);
+  assert.throws(() => loadConfig({ ...base, PLATFORM_DEBUG: 'maybe' }), /PLATFORM_DEBUG/);
 });

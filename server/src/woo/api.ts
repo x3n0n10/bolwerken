@@ -13,7 +13,7 @@ type RawLine = { id: number; name: string; quantity: number; sku?: string; globa
 type RawOrder = { id: number; number: string; status: string; total: string; date_created_gmt: string; date_paid_gmt: string | null;
   date_completed_gmt: string | null; billing?: Address; line_items: RawLine[]; shipping_total: string; shipping_tax: string;
   payment_method_title?: string; shipping_lines?: { method_title?: string }[]; meta_data?: { key: string; value: unknown }[];
-  fee_lines?: unknown[]; coupon_lines?: unknown[]; refunds?: { id: number; total: string }[] };
+  fee_lines?: unknown[]; coupon_lines?: unknown[]; tax_lines?: { rate_percent: number }[]; refunds?: { id: number; total: string }[] };
 type RawRefund = { shipping_lines?: { total: string; total_tax: string }[]; line_items?: { quantity: number; meta_data?: { key: string; value: unknown }[] }[] };
 
 // A deny-list, so plugin statuses (e.g. delivered) and refunded orders count as paid
@@ -73,6 +73,9 @@ export class WooApi {
     if (!isPaid(o)) throw new WooError(409, 'Deze bestelling is nog niet betaald');
     if (o.fee_lines?.length || o.coupon_lines?.length) {
       throw new WooError(422, 'Deze bestelling heeft extra kosten of een kortingscode; die kan bolwerken nog niet op een factuur zetten');
+    }
+    if (o.tax_lines?.some((t) => t.rate_percent !== 21)) {
+      throw new WooError(422, 'Deze bestelling heeft een ander btw-tarief dan 21%; die kan bolwerken nog niet factureren');
     }
 
     const refunded = new Map<string, number>(); // line id -> refunded units

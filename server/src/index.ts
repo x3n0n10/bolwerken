@@ -18,7 +18,8 @@ import { createWooPlatform } from './woo/platform.ts';
 process.umask(0o077); // db, -wal and -shm files get 0600
 const config = loadConfig(process.env);
 const db = openDb(`${config.dataDir}/bolwerken.db`);
-const api = config.bol ? new BolApi(new BolClient({ ...config.bol, demo: config.bolDemo, readOnly: config.readOnly, log: config.bolDebug ? console.log : undefined }), config.tz) : undefined;
+const log = config.platformDebug ? console.log : undefined; // request logging for both platform clients
+const api = config.bol ? new BolApi(new BolClient({ ...config.bol, demo: config.bolDemo, readOnly: config.readOnly, log }), config.tz) : undefined;
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
 const platforms: Platforms = {};
@@ -30,7 +31,7 @@ if (api) {
   resumePolling({ config, db, api, platforms });
 }
 if (config.woo) {
-  const woo = createWooPlatform({ db, api: new WooApi(new WooClient(config.woo), config.tz), thumbs, tz: config.tz });
+  const woo = createWooPlatform({ db, api: new WooApi(new WooClient({ ...config.woo, log }), config.tz), thumbs, tz: config.tz });
   platforms.woo = woo;
   indexes.push(woo.index);
 }

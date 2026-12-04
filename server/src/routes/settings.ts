@@ -9,7 +9,7 @@ import { localDate } from '../format.ts';
 import { renderPdf } from '../invoices.ts';
 import { PLATFORM_IDS, type PlatformId } from '../orders.ts';
 import { numberingState, setOffset } from '../orderIndex.ts';
-import { formatInvoiceNumber, validateFormat } from '../numbering.ts';
+import { fileStem, formatInvoiceNumber, validateFormat } from '../numbering.ts';
 import { BUNDLED_FONTS, fontFaceCss } from '../render/fonts.ts';
 import { sampleSnapshot } from '../sampleSnapshot.ts';
 
@@ -54,7 +54,8 @@ function parsePatch(body: unknown, cur: Settings, enabled: PlatformId[]): { patc
   }
   // only enabled platforms number invoices, and only an edit of the formats is checked: a saved clash must not block other settings
   const platforms = patch.platforms as Settings['platforms'] | undefined;
-  const formats = platforms ? enabled.map((id) => platforms[id].numberFormat) : [];
+  // compared as file stems: '{YYYY}/{NUMBER:4}' and '{YYYY}-{NUMBER:4}' would share PDF names
+  const formats = platforms ? enabled.map((id) => fileStem(platforms[id].numberFormat)) : [];
   if (new Set(formats).size < formats.length) return { error: 'Elk platform heeft een eigen nummerformaat nodig' };
   return { patch: patch as Partial<Settings> };
 }

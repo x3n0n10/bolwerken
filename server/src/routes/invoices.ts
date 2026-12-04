@@ -9,11 +9,14 @@ export function invoicesRouter(deps: InvoiceDeps & { api?: Pick<BolApi, 'listInv
   const r = Router();
 
   r.post('/snapshots/:id/preview', async (req, res) => {
-    res.type('application/pdf').set('Cache-Control', 'no-store').send(await previewPdf(deps, req.params.id));
+    const { pdf, invoiceNumber } = await previewPdf(deps, req.params.id);
+    // URI-encoded: a header carries no arbitrary unicode; the client sends it back with confirm, so a number that moved in between is caught
+    res.type('application/pdf').set({ 'Cache-Control': 'no-store', 'X-Invoice-Number': encodeURIComponent(invoiceNumber) }).send(pdf);
   });
 
   r.post('/snapshots/:id/confirm', async (req, res) => {
-    res.json(await confirmInvoice(deps, req.params.id));
+    const shown: unknown = req.body?.invoiceNumber;
+    res.json(await confirmInvoice(deps, req.params.id, undefined, typeof shown === 'string' ? shown : undefined));
   });
 
   r.get('/invoices', (_req, res) => { res.json(listInvoices(db)); });

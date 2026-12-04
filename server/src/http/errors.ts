@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import { BolError, BolNotFoundError, isBolClientError, ReadOnlyError } from '../bol/client.ts';
-import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, InvoiceNumberTakenError, NoInvoiceRequestError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
+import { AlreadyInvoicedError, InvoiceFileExistsError, InvoiceNotFoundError, InvoiceNumberChangedError, InvoiceNumberTakenError, NoInvoiceRequestError, NoShipmentsError, NothingToInvoiceError, PdfTooLargeError, SettingsIncompleteError, SnapshotExpiredError } from '../invoices.ts';
 import { IndexNotReadyError, OffsetMissingError, OrderTooOldError } from '../orderIndex.ts';
 import { PlatformDisabledError } from '../platforms.ts';
 import { WooError } from '../woo/client.ts';
@@ -22,6 +22,7 @@ export const apiErrorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
   if (e instanceof AlreadyInvoicedError) return send(409, 'Deze bestelling heeft al een factuur', { invoiceNumber: e.invoiceNumber });
   if (e instanceof InvoiceFileExistsError) return send(409, 'Er staat al een PDF met dit factuurnummer in de map met facturen; pas het nummerformaat aan bij Instellingen');
   if (e instanceof InvoiceNumberTakenError) return send(409, 'Dit factuurnummer is al gebruikt; controleer het aantal bestellingen of het nummerformaat bij Instellingen');
+  if (e instanceof InvoiceNumberChangedError) return send(409, 'Het factuurnummer is veranderd; bekijk het voorbeeld opnieuw', { numberChanged: true });
   if (e instanceof IndexNotReadyError) return send(503, 'De bestellingen worden nog opgehaald, probeer het zo opnieuw');
   if (e instanceof OrderTooOldError) return send(409, 'Deze bestelling is van vóór de periode die de app kent; het nummer kan niet bepaald worden');
   if (e instanceof OffsetMissingError) return send(409, `Vul bij Instellingen in hoeveel bestellingen er in ${e.year} waren vóór de app begon te tellen`);

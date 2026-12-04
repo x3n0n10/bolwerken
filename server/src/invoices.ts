@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -27,6 +26,7 @@ export class NoInvoiceRequestError extends Error {}
 export class PdfTooLargeError extends Error {}
 export class InvoiceFileExistsError extends Error {}
 export class InvoiceNumberTakenError extends Error {}
+export class InvoiceNumberChangedError extends Error {}
 export class AlreadyInvoicedError extends Error {
   invoiceNumber: string;
   constructor(invoiceNumber: string) { super('already invoiced'); this.invoiceNumber = invoiceNumber; }
@@ -65,12 +65,17 @@ async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: strin
   return formatInvoiceNumber(format, sequence, year);
 }
 
-export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<Buffer> {
+export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ pdf: Buffer; invoiceNumber: string }> {
   const snap = snapshotOrThrow(deps, snapshotId);
   if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(deps.db);
-  return renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat), now, true);
+  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  return { pdf: await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, true), invoiceNumber };
 }
+
+// compared as file stems: 'F/0001' and 'F-0001' would share one PDF
+const numberTaken = (db: Db, invoiceNumber: string) =>
+  (db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber));
 
 // Node is single-threaded but renders await; serialise so one process never races itself.
 let lock: Promise<unknown> = Promise.resolve();
@@ -80,10 +85,11 @@ const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ invoiceNumber: string }> =>
-  exclusive(() => confirm(deps, snapshotId, now));
+// `shown`: the number the preview showed; undefined (an older client) skips the check
+export const confirmInvoice = (deps: InvoiceDeps, snapshotId: string, now = new Date(), shown?: string): Promise<{ invoiceNumber: string }> =>
+  exclusive(() => confirm(deps, snapshotId, now, shown));
 
-async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
+async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date, shown?: string) {
   const { db, config } = deps;
   const snap = snapshotOrThrow(deps, snapshotId);
   const items = invoiceableItems(snap);
@@ -97,20 +103,22 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   await mkdir(config.invoicesDir, { recursive: true });
 
   const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  if (shown !== undefined && shown !== invoiceNumber) throw new InvoiceNumberChangedError();
+  // before the temp file is written: a temp file of a taken number may be the only copy of that invoice's PDF
+  if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
   const final = join(config.invoicesDir, invoiceFileName(invoiceNumber));
   // e.g. a PDF left from an older format or a reset database: refuse rather than inherit it
   if (await stat(final).then(() => true, () => false)) throw new InvoiceFileExistsError(final);
   const pdf = await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, false);
-  const tmp = join(config.invoicesDir, `.tmp-${randomUUID()}.pdf`);
+  // confirms run one at a time, so the name is ours; a stale one from a crash is overwritten
+  const tmp = join(config.invoicesDir, `.tmp-${fileStem(invoiceNumber)}.pdf`);
   let committed = false;
   try {
     await writeFile(tmp, pdf);
     transaction(db, () => {
       const again = findInvoiceByOrder(db, snap.platform, snap.orderId);
       if (again) throw new AlreadyInvoicedError(again.invoice_number);
-      // compared as file stems: 'F/0001' and 'F-0001' would share one PDF
-      if ((db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber)))
-        throw new InvoiceNumberTakenError();
+      if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
       const stamp = now.toISOString();
       const { lastInsertRowid } = db.prepare('INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)')
         .run(snap.platform, invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);

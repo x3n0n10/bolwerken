@@ -242,6 +242,35 @@ test('preview shows the same number and writes nothing', async () => {
   t.close();
 });
 
+test('preview tells the number; confirm with that number succeeds', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  const n = decodeURIComponent((await t.post(`/api/snapshots/${id}/preview`, {})).headers.get('x-invoice-number') ?? '');
+  assert.equal(n, '2026-0100');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, { invoiceNumber: n });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).invoiceNumber, '2026-0100');
+  t.close();
+});
+
+test('confirm with a different number than it would assign -> 409, nothing written', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  const r = await t.post(`/api/snapshots/${id}/confirm`, { invoiceNumber: '2026-0099' });
+  assert.equal(r.status, 409);
+  assert.deepEqual(await r.json(), { error: 'Het factuurnummer is veranderd; bekijk het voorbeeld opnieuw', numberChanged: true });
+  assert.equal(listInvoices(t.db).length, 0);
+  assert.deepEqual(t.files(), []);
+  t.close();
+});
+
+test('a stale temp file from an earlier crash is overwritten, not reused', async () => {
+  const t = setup(); const id = await t.load('1000001');
+  writeFileSync(join(t.config.invoicesDir, '.tmp-2026-0100.pdf'), 'stale');
+  assert.equal((await t.post(`/api/snapshots/${id}/confirm`, {})).status, 200);
+  assert.deepEqual(t.files(), ['2026-0100.pdf']);
+  assert.equal(readFileSync(join(t.config.invoicesDir, '2026-0100.pdf')).subarray(0, 4).toString(), '%PDF');
+  t.close();
+});
+
 test('order placed 2026-12-31T23:30Z numbered in 2027', async () => {
   const t = setup();
   t.deps.snapshots.get = () => ({ ...orders['1000001'], orderId: '1000009', platform: 'bol', rankedAt: '2026-12-31T23:30:00Z', orderDate: '2026-12-31T23:30:00Z', id: 's', createdAt: 0, thumbnails: {} });
