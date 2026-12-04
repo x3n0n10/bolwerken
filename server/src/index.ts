@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { AssetCache } from './assets.ts';
 import { BolApi } from './bol/api.ts';
+import { bolIndexRun } from './bol/sync.ts';
 import { BolClient } from './bol/client.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
@@ -17,7 +18,7 @@ const api = new BolApi(new BolClient({ clientId: config.bolClientId, clientSecre
 const renderer = await Renderer.launch(config);
 const thumbs = new ThumbnailCache({ dir: `${config.dataDir}/thumbs`, api, renderer });
 resumePolling({ config, db, api });
-const orderSync = new OrderSync({ db, api, tz: config.tz });
+const orderSync = new OrderSync(bolIndexRun({ db, api, tz: config.tz }));
 orderSync.start();
 const server = createApp({ config, db, api, renderer, thumbs, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir), orderSync })
   .listen(config.port, () => console.log(`listening on ${config.port}`));

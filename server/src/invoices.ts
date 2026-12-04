@@ -57,8 +57,8 @@ export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'asset
 // The order's position among the year's orders in the index; refusals surface as orderIndex errors.
 async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
   await deps.orderSync.sync();
-  upsertOrders(deps.db, [{ orderId: snap.orderId, placedAt: snap.orderDate }], deps.config.tz);
-  const { year, sequence } = orderSequence(deps.db, snap.orderId);
+  upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
+  const { year, sequence } = orderSequence(deps.db, snap.platform, snap.orderId);
   return formatInvoiceNumber(format, sequence, year);
 }
 
@@ -84,7 +84,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   const { db, config } = deps;
   const snap = snapshotOrThrow(deps, snapshotId);
   const items = invoiceableItems(snap);
-  const existing = findInvoiceByOrder(db, snap.orderId);
+  const existing = findInvoiceByOrder(db, snap.platform, snap.orderId);
   if (existing) throw new AlreadyInvoicedError(existing.invoice_number);
   if (items.length === 0) throw new NothingToInvoiceError();
   const settings = getSettings(db);
@@ -103,14 +103,14 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date) {
   try {
     await writeFile(tmp, pdf);
     transaction(db, () => {
-      const again = findInvoiceByOrder(db, snap.orderId);
+      const again = findInvoiceByOrder(db, snap.platform, snap.orderId);
       if (again) throw new AlreadyInvoicedError(again.invoice_number);
       // compared as file stems: 'F/0001' and 'F-0001' would share one PDF
       if ((db.prepare('SELECT invoice_number FROM invoices').all() as { invoice_number: string }[]).some((r) => fileStem(r.invoice_number) === fileStem(invoiceNumber)))
         throw new InvoiceNumberTakenError();
       const stamp = now.toISOString();
-      const { lastInsertRowid } = db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)')
-        .run(invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
+      const { lastInsertRowid } = db.prepare('INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)')
+        .run(snap.platform, invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);
       // plain INSERT, not upsert: a shipment already tied to another invoice must fail loudly
       const up = db.prepare("INSERT INTO bol_uploads (invoice_id, shipment_id, status, process_id, updated_at) VALUES (?,?,'none',NULL,?)");
       for (const sid of snap.shipmentIds) up.run(lastInsertRowid, sid, stamp);

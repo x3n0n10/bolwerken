@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { normalizeOrderId, ORDER_ID_RE, unshippedCount } from '../bol/api.ts';
 import type { InvoiceRequest } from '../bol/types.ts';
 import type { Db } from '../db.ts';
-import { processableOrders } from '../orderIndex.ts';
+import { processableOrders } from '../bol/sync.ts';
 import type { Services } from '../app.ts';
 
 export function ordersRouter({ db, api, thumbs, snapshots, orderSync }: Pick<Services, 'api' | 'thumbs' | 'snapshots' | 'orderSync'> & { db: Db }): Router {

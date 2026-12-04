@@ -49,7 +49,7 @@ const FONTS = BUNDLED_FONTS.map(({ id, label }) => ({ id, label }));
 
 export function settingsRouter({ config, db, renderer, assets }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets'>): Router {
   const r = Router();
-  const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: numberingState(db) });
+  const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: numberingState(db, 'bol') });
   // what the 100th order of this year would be numbered
   const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
   const bad = (res: express.Response, error: string) => { res.status(400).json({ error }); };
@@ -71,7 +71,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     const p = parsePatch(req.body, cur);
     if ('error' in p) return bad(res, p.error);
     const ob = (req.body as Record<string, unknown>).ordersBefore;
-    const { offsetYear } = numberingState(db);
+    const { offsetYear } = numberingState(db, 'bol');
     if (ob !== undefined) {
       if (offsetYear === null) return bad(res, 'Er hoeft nu geen aantal ingevuld te worden');
       if ((req.body as Record<string, unknown>).offsetYear !== offsetYear) return void res.status(409).json({ error: 'Het aantal bestellingen hoort bij een ander jaar; laad de pagina opnieuw' });
@@ -79,7 +79,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
     }
     transaction(db, () => {
       saveSettings(db, p.patch);
-      if (ob !== undefined && offsetYear !== null) setOffset(db, offsetYear, ob as number);
+      if (ob !== undefined && offsetYear !== null) setOffset(db, 'bol', offsetYear, ob as number);
     });
     assets.invalidate();
     res.json(view());

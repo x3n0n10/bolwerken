@@ -9,7 +9,8 @@ import { AssetCache } from '../src/assets.ts';
 import { loadConfig } from '../src/config.ts';
 import { DEFAULTS, getSettings, openDb } from '../src/db.ts';
 import { localDate } from '../src/format.ts';
-import { markSynced, numberingState } from '../src/orderIndex.ts';
+import { numberingState } from '../src/orderIndex.ts';
+import { markSynced } from '../src/bol/sync.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -90,13 +91,13 @@ test('PUT ordersBefore: stored with settings; invalid or not needed -> 400', asy
   const r = await t.json('PUT', '/api/settings', { ordersBefore: 87, offsetYear: 2026, city: 'Utrecht' });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).numbering.offset, 87);
-  assert.equal(numberingState(t.db).offset, 87);
+  assert.equal(numberingState(t.db, 'bol').offset, 87);
   for (const bad of [-1, 1.5, '3', null])
     assert.equal((await t.json('PUT', '/api/settings', { ordersBefore: bad, offsetYear: 2026, city: 'Elders' })).status, 400, String(bad));
   for (const body of [{ ordersBefore: 9, city: 'Elders' }, { ordersBefore: 9, offsetYear: 2025, city: 'Elders' }])
     assert.equal((await t.json('PUT', '/api/settings', body)).status, 409);
   assert.equal(getSettings(t.db).city, 'Utrecht');
-  assert.equal(numberingState(t.db).offset, 87);
+  assert.equal(numberingState(t.db, 'bol').offset, 87);
   t.close();
 });
 

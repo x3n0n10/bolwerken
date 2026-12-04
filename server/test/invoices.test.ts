@@ -11,7 +11,8 @@ import type { OrderData } from '../src/orders.ts';
 import { loadConfig } from '../src/config.ts';
 import { listInvoices, listUploads, openDb, saveSettings, type Db } from '../src/db.ts';
 import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
-import { markSynced, setOffset, upsertOrders } from '../src/orderIndex.ts';
+import { setOffset, upsertOrders } from '../src/orderIndex.ts';
+import { markSynced } from '../src/bol/sync.ts';
 import { Renderer } from '../src/render/browser.ts';
 import { SnapshotStore } from '../src/snapshots.ts';
 
@@ -39,8 +40,8 @@ const api = {
 // Index covering 2026-09-02..2026-11-30 with 99 orders in 2026 before that: 1000001 is the 100th order of 2026.
 function seedIndex(db: Db, tz: string) {
   markSynced(db, '2026-11-30');
-  setOffset(db, 2026, 99);
-  upsertOrders(db, Object.values(orders).map((o) => ({ orderId: o.orderId, placedAt: o.orderDate })), tz);
+  setOffset(db, 'bol', 2026, 99);
+  upsertOrders(db, 'bol', Object.values(orders).map((o) => ({ orderId: o.orderId, rankedAt: o.rankedAt })), tz);
 }
 
 function setup(wrapRender?: (real: Renderer['renderPdf']) => Renderer['renderPdf'], sync: () => Promise<void> = async () => {}) {
@@ -108,7 +109,7 @@ test('order before the indexed period refuses with 409; empty index with 503', a
   t.db.prepare('DELETE FROM meta').run();
   const r = await t.post(`/api/snapshots/${await t.load('1000002')}/confirm`, {});
   assert.equal(r.status, 503);
-  assert.equal((await r.json()).error, 'De bestellingen worden nog opgehaald bij bol, probeer het zo opnieuw');
+  assert.equal((await r.json()).error, 'De bestellingen worden nog opgehaald, probeer het zo opnieuw');
   assert.equal(listInvoices(t.db).length, 0);
   t.close();
 });
@@ -124,7 +125,7 @@ test('sync failure refuses confirm', async () => {
 
 test('taken number refused', async () => {
   const t = setup(); const id = await t.load('1000001');
-  t.db.prepare('INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)').run('2026/0100', '999', 'x', 1, 'x');
+  t.db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES ('bol',?,?,?,?,?)").run('2026/0100', '999', 'x', 1, 'x');
   const r = await t.post(`/api/snapshots/${id}/confirm`, {});
   assert.equal(r.status, 409);
   assert.equal((await r.json()).error, 'Dit factuurnummer is al gebruikt; controleer het aantal bestellingen of het nummerformaat bij Instellingen');

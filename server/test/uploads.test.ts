@@ -22,7 +22,7 @@ function setup(opts: { requested?: boolean; shipments?: string[]; statuses?: (id
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')), ...opts.env });
   writeFileSync(join(config.invoicesDir, invoiceFileName(NUMBER)), Buffer.alloc(opts.pdfBytes ?? 1000, 1));
-  const { lastInsertRowid } = db.prepare("INSERT INTO invoices (invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?)")
+  const { lastInsertRowid } = db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES ('bol',?,?,?,?,?)")
     .run(NUMBER, '1000001', 'Jan Jansen', 1299, '2026-11-05T00:00:00Z');
   const id = Number(lastInsertRowid);
   for (const s of shipments) upsertUpload(db, { invoice_id: id, shipment_id: s, status: 'none', process_id: null, updated_at: 'x' });

@@ -1,14 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb } from '../src/db.ts';
+import { openDb, type Db } from '../src/db.ts';
 import {
-  addDays, processableOrders, upsertOrders, daysToSync, markSynced, numberingState, setOffset, orderSequence,
+  addDays, upsertOrders, numberingState as ns, setOffset as so, orderSequence as seq, setCoverageStart, getMeta,
   IndexNotReadyError, OrderTooOldError, OffsetMissingError, OrderNotIndexedError,
 } from '../src/orderIndex.ts';
+import { daysToSync, markSynced, processableOrders } from '../src/bol/sync.ts';
+import type { PlatformId } from '../src/orders.ts';
 
 const TZ = 'Europe/Amsterdam';
-const up = (db: ReturnType<typeof openDb>, ...o: [string, string][]) =>
-  upsertOrders(db, o.map(([orderId, placedAt]) => ({ orderId, placedAt })), TZ);
+const up = (db: Db, ...o: [string, string][]) => upP(db, 'bol', ...o);
+const upP = (db: Db, platform: PlatformId, ...o: [string, string][]) =>
+  upsertOrders(db, platform, o.map(([orderId, rankedAt]) => ({ orderId, rankedAt })), TZ);
+const numberingState = (db: Db) => ns(db, 'bol');
+const setOffset = (db: Db, year: number, n: number) => so(db, 'bol', year, n);
+const orderSequence = (db: Db, orderId: string) => seq(db, 'bol', orderId);
 
 test('addDays crosses month and year', () => {
   assert.equal(addDays('2026-03-01', -1), '2026-02-28');
@@ -130,4 +136,25 @@ test('processableOrders: only indexed orders within 90 days of the last sync; ev
   up(db, ['IN', '2026-09-02T10:00:00Z'], ['OLD', '2026-09-01T10:00:00Z']);
   markSynced(db, '2026-11-30');
   assert.deepEqual([...processableOrders(db, ['IN', 'OLD', 'MISSING'])], ['IN']);
+});
+
+test('platforms are counted separately', () => {
+  const db = openDb(':memory:');
+  markSynced(db, '2027-03-31');
+  setCoverageStart(db, 'woo', '2027-01-01');
+  up(db, ['B1', '2027-02-01T08:00:00Z'], ['B2', '2027-02-01T09:00:00Z']);
+  upP(db, 'woo', ['W1', '2027-02-01T10:00:00Z'], ['B1', '2027-02-01T11:00:00Z']);
+  assert.deepEqual(seq(db, 'woo', 'W1'), { year: 2027, sequence: 1 });
+  assert.deepEqual(seq(db, 'woo', 'B1'), { year: 2027, sequence: 2 }); // same id on another platform is its own order
+  assert.deepEqual(orderSequence(db, 'B2'), { year: 2027, sequence: 2 });
+  assert.throws(() => seq(db, 'woo', 'B2'), OrderNotIndexedError);
+});
+
+test('setCoverageStart only sets once; meta is per platform', () => {
+  const db = openDb(':memory:');
+  setCoverageStart(db, 'woo', '2027-01-01');
+  setCoverageStart(db, 'woo', '2027-02-01');
+  assert.equal(getMeta(db, 'woo', 'coverage_start'), '2027-01-01');
+  assert.equal(getMeta(db, 'bol', 'coverage_start'), null);
+  assert.throws(() => orderSequence(db, 'X'), IndexNotReadyError);
 });
