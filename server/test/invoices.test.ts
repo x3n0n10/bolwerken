@@ -9,9 +9,9 @@ import { AssetCache } from '../src/assets.ts';
 import { BolError, BolNotFoundError } from '../src/bol/client.ts';
 import type { OrderData } from '../src/orders.ts';
 import { loadConfig } from '../src/config.ts';
-import { listInvoices, listUploads, openDb, saveSettings, type Db } from '../src/db.ts';
-import { confirmInvoice, type InvoiceDeps } from '../src/invoices.ts';
-import { setOffset, upsertOrders } from '../src/orderIndex.ts';
+import { getSettings, listInvoices, listUploads, openDb, saveSettings, type Db } from '../src/db.ts';
+import { confirmInvoice, previewPdf, type InvoiceDeps } from '../src/invoices.ts';
+import { setCoverageStart, setOffset, upsertOrders } from '../src/orderIndex.ts';
 import { markSynced } from '../src/bol/sync.ts';
 import { createBolPlatform } from '../src/bol/platform.ts';
 import { Renderer } from '../src/render/browser.ts';
@@ -389,4 +389,23 @@ test('woo invoice detail: requested is false and bol is not asked', async () => 
     assert.equal(d.requested, false);
     assert.equal(asked, 0);
   } finally { api.listInvoiceRequests = real; t.close(); }
+});
+
+test('number-on-confirm: per-day numbers in confirm order, previews take none', async () => {
+  const t = setup();
+  const format = 'V{YYYY}-{MM}{DD}{NUMBER:3}';
+  saveSettings(t.db, { platforms: { ...getSettings(t.db).platforms, vinted: { numberFormat: format, paymentLine: 'x' } } });
+  setCoverageStart(t.db, 'vinted', '2000-01-01');
+  const deps: InvoiceDeps = { ...t.deps, platforms: { vinted: { id: 'vinted', numberOnConfirm: true, labels: { order: 'Bestelling', code: 'Code' },
+    parseOrderId: (i) => i, getOrder: async () => { throw new Error('unused'); }, thumbnails: async () => ({}), index: { sync: async () => { throw new Error('no sync'); } }, uploads: false } } };
+  const snap = (orderId: string, orderDate: string) => deps.snapshots.put({ ...orders['1000001'], orderId, platform: 'vinted', orderDate, rankedAt: orderDate, shipmentIds: [] }, {});
+  const at = (n: number) => new Date(`2026-12-04T10:0${n}:00Z`);
+  const confirm = async (orderId: string, orderDate: string, n: number) => (await confirmInvoice(deps, snap(orderId, orderDate).id, at(n))).invoiceNumber;
+  assert.equal(await confirm('A', '2026-12-02T09:00:00Z', 1), 'V2026-1202001');
+  assert.equal(await confirm('B', '2026-12-02T10:00:00Z', 2), 'V2026-1202002');
+  assert.equal((await previewPdf(deps, snap('C', '2026-12-02T11:00:00Z').id, at(3))).invoiceNumber, 'V2026-1202003');
+  assert.equal(await confirm('D', '2026-12-02T12:00:00Z', 4), 'V2026-1202003');
+  assert.equal(await confirm('E', '2026-12-03T12:00:00Z', 5), 'V2026-1203001');
+  assert.equal(await confirm('F', '2026-12-02T13:00:00Z', 6), 'V2026-1202004');
+  t.close();
 });

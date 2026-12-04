@@ -22,7 +22,7 @@ export function saveTheme(t: Theme, storage: Pick<Storage, 'setItem' | 'removeIt
   try { if (t === 'system') storage.removeItem(KEY); else storage.setItem(KEY, t); } catch { /* not saved; still applied for this visit */ }
 }
 
-const HERO: Record<PlatformId, [light: string, dark: string]> = { bol: ['#0000c8', '#12129a'], woo: ['#7f54b3', '#563482'] };
+const HERO: Record<PlatformId, [light: string, dark: string]> = { bol: ['#0000c8', '#12129a'], woo: ['#7f54b3', '#563482'], vinted: ['#007782', '#004d54'] };
 export const themeColor = (scheme: 'light' | 'dark', hero: boolean, platform: PlatformId = 'bol') =>
   hero ? HERO[platform][scheme === 'dark' ? 1 : 0] : (scheme === 'dark' ? '#0b0c14' : '#f4f5fa');
 

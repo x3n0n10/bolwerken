@@ -7,8 +7,9 @@ import { invoiceableItems, type PlatformId, type Snapshot } from './orders.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals } from './money.ts';
+import { localDate } from './format.ts';
 import { countsPerDay, fileStem, formatInvoiceNumber } from './numbering.ts';
-import { orderSequence, upsertOrders } from './orderIndex.ts';
+import { orderSequence, sequenceAt, upsertOrders } from './orderIndex.ts';
 import { platformOf, type Platform } from './platforms.ts';
 import { renderInvoiceHtml } from './render/template.ts';
 
@@ -57,19 +58,27 @@ export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'asset
   }));
 }
 
-// The order's position among the year's orders in the index; refusals surface as orderIndex errors.
-async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
-  await platformOf(deps.platforms, snap.platform).index.sync();
+// The order's position among the year's (or day's) orders in the index; refusals surface as orderIndex errors.
+// numberOnConfirm: the order ranks at `now` and its index row is returned for the confirm transaction to insert.
+async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string, now: Date): Promise<{ invoiceNumber: string; indexRow?: { orderId: string; rankedAt: string; day: string } }> {
+  const platform = platformOf(deps.platforms, snap.platform);
+  const perDay = countsPerDay(format);
+  if (platform.numberOnConfirm) {
+    const indexRow = { orderId: snap.orderId, rankedAt: now.toISOString(), day: localDate(snap.orderDate, deps.config.tz) };
+    const { day, sequence } = sequenceAt(deps.db, snap.platform, indexRow, perDay);
+    return { invoiceNumber: formatInvoiceNumber(format, sequence, day), indexRow };
+  }
+  await platform.index.sync();
   upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
-  const { day, sequence } = orderSequence(deps.db, snap.platform, snap.orderId, countsPerDay(format));
-  return formatInvoiceNumber(format, sequence, day);
+  const { day, sequence } = orderSequence(deps.db, snap.platform, snap.orderId, perDay);
+  return { invoiceNumber: formatInvoiceNumber(format, sequence, day) };
 }
 
 export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ pdf: Buffer; invoiceNumber: string }> {
   const snap = snapshotOrThrow(deps, snapshotId);
   if (invoiceableItems(snap).length === 0) throw new NothingToInvoiceError(snap.platform);
   const settings = getSettings(deps.db);
-  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  const { invoiceNumber } = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat, now);
   return { pdf: await renderPdf(deps, settings, snap, platformOf(deps.platforms, snap.platform).labels, invoiceNumber, now, true), invoiceNumber };
 }
 
@@ -102,7 +111,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date, shown?:
   const total = invoiceTotals(items, snap.charges).total;
   await mkdir(config.invoicesDir, { recursive: true });
 
-  const invoiceNumber = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat);
+  const { invoiceNumber, indexRow } = await invoiceNumberFor(deps, snap, settings.platforms[snap.platform].numberFormat, now);
   if (shown !== undefined && shown !== invoiceNumber) throw new InvoiceNumberChangedError();
   // before the temp file is written: a temp file of a taken number may be the only copy of that invoice's PDF
   if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
@@ -120,6 +129,7 @@ async function confirm(deps: InvoiceDeps, snapshotId: string, now: Date, shown?:
       if (again) throw new AlreadyInvoicedError(again.invoice_number);
       // only fires on a cross-process race: exclusive() serialises confirms in this process
       if (numberTaken(db, invoiceNumber)) throw new InvoiceNumberTakenError();
+      if (indexRow) upsertOrders(deps.db, snap.platform, [indexRow], config.tz);
       const stamp = now.toISOString();
       const { lastInsertRowid } = db.prepare('INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES (?,?,?,?,?,?)')
         .run(snap.platform, invoiceNumber, snap.orderId, snap.customer.company || snap.customer.name, total, stamp);

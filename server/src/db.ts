@@ -36,6 +36,7 @@ export const DEFAULTS: Settings = {
   platforms: {
     bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' },
     woo: { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via {METHOD}' },
+    vinted: { numberFormat: 'V{YYYY}-{MM}{DD}{NUMBER:3}', paymentLine: 'Betaald via Vinted' },
   },
 };
 
