@@ -36,7 +36,7 @@ export function VintedForm() {
   return (
     <form className="page space-y-4 pt-5" onSubmit={submit}>
       <div className="group space-y-3 p-4">
-        <Field label="Bestelnummer Vinted"><input className="field" required inputMode="numeric" autoComplete="off" value={f.orderId} onChange={set('orderId')} /></Field>
+        <Field label="Bestelnummer"><input className="field" required inputMode="numeric" autoComplete="off" value={f.orderId} onChange={set('orderId')} /></Field>
         <Field label="Besteldatum"><input className="field appearance-none text-left" type="date" required value={f.orderDate} onChange={set('orderDate')} /></Field>
         <Field label="Naam"><input className="field" required autoComplete="off" value={f.name} onChange={set('name')} /></Field>
         <Field label="Straat en huisnummer"><input className="field" required autoComplete="off" value={f.street} onChange={set('street')} /></Field>
