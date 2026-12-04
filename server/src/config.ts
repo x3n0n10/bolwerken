@@ -1,5 +1,6 @@
 export type Config = {
   bol: { clientId: string; clientSecret: string } | null;
+  woo: { url: string; key: string; secret: string } | null;
   readOnly: boolean;
   bolDemo: boolean;
   bolDebug: boolean;
@@ -27,9 +28,18 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const { BOL_CLIENT_ID: clientId, BOL_CLIENT_SECRET: clientSecret } = env;
   if (!clientId !== !clientSecret) throw new Error('Set both BOL_CLIENT_ID and BOL_CLIENT_SECRET');
   const bol = clientId && clientSecret ? { clientId, clientSecret } : null;
-  if (!bol) throw new Error('Configure at least one platform (BOL_CLIENT_ID/BOL_CLIENT_SECRET or WOO_URL/WOO_CONSUMER_KEY/WOO_CONSUMER_SECRET)');
+  const { WOO_URL: url, WOO_CONSUMER_KEY: key, WOO_CONSUMER_SECRET: secret } = env;
+  const wooSet = [url, key, secret].filter(Boolean).length;
+  if (wooSet !== 0 && wooSet !== 3) throw new Error('Set all of WOO_URL, WOO_CONSUMER_KEY and WOO_CONSUMER_SECRET');
+  const woo = wooSet === 3 ? { url: url!, key: key!, secret: secret! } : null;
+  // the API keys travel in a Basic auth header: plain http only for the local dev server
+  const u = woo ? URL.parse(woo.url) : null;
+  if (woo && !(u?.protocol === 'https:' || (u?.protocol === 'http:' && u.hostname === 'localhost')))
+    throw new Error('WOO_URL must start with https:// (http:// only for localhost)');
+  if (!bol && !woo) throw new Error('Configure at least one platform (BOL_CLIENT_ID/BOL_CLIENT_SECRET or WOO_URL/WOO_CONSUMER_KEY/WOO_CONSUMER_SECRET)');
   return {
     bol,
+    woo,
     readOnly: flag(env, 'READ_ONLY'),
     bolDemo: flag(env, 'BOL_DEMO'),
     bolDebug: flag(env, 'BOL_DEBUG'),

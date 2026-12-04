@@ -14,7 +14,7 @@ stores it and uploads it back to bol.
 ## Quick start
 
 ```sh
-cp .env.example .env                 # fill in your bol credentials
+cp .env.example .env                 # fill in your bol and/or WooCommerce credentials
 cp docker-compose.example.yml docker-compose.yml
 mkdir data invoices && sudo chown 1000:1000 data invoices
 docker compose up -d
@@ -26,8 +26,11 @@ On iPhone or iPad, open the app in Safari and choose Share, then Add to Home Scr
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BOL_CLIENT_ID` | required | bol API client id |
-| `BOL_CLIENT_SECRET` | required | bol API client secret |
+| `BOL_CLIENT_ID` | unset | bol API client id. Set it with `BOL_CLIENT_SECRET` to enable bol; at least one platform (bol or WooCommerce) is required |
+| `BOL_CLIENT_SECRET` | unset | bol API client secret |
+| `WOO_URL` | unset | your WooCommerce shop address, `https://` only. Set all three `WOO_` variables to enable WooCommerce |
+| `WOO_CONSUMER_KEY` | unset | WooCommerce REST API consumer key; read access is enough |
+| `WOO_CONSUMER_SECRET` | unset | WooCommerce REST API consumer secret |
 | `READ_ONLY` | `false` | `true`: the bol client refuses every non-GET request, so nothing is ever uploaded. Use it while trying the app with real credentials |
 | `BOL_DEMO` | `false` | `true`: use bol's demo environment and its demo data |
 | `BOL_DEBUG` | `false` | `true`: log every bol request (method, full URL with query, status) and the body of error responses. No tokens are logged |

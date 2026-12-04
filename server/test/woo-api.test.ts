@@ -29,7 +29,8 @@ test('maps a paid order with shipping', async () => {
   assert.equal(o.orderDate, '2026-11-20T09:15:00Z');
   assert.equal(o.rankedAt, '2026-11-20T09:16:00Z');
   assert.deepEqual(o.items, [{ orderItemId: '101', code: '8712345678901', title: 'Voorbeeld product', unitPrice: 2495, totalPrice: 7485,
-    quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-22' }]);
+    quantity: 3, quantityShipped: 3, quantityCancelled: 0, shipDate: '2026-11-22',
+    image: { key: 'woo-p501', url: 'https://shop.example.com/wp-content/uploads/voorbeeld.jpg' } }]);
   assert.deepEqual(o.customer, { name: 'Jan Jansen', company: 'Voorbeeld BV', street: 'Voorbeeldstraat 12 A', postalCode: '1234 AB', city: 'Amsterdam', countryCode: 'NL' });
   assert.deepEqual(o.charges, [{ label: 'Verzendkosten', amount: 495 }]);
   assert.deepEqual(o.shipmentIds, []);

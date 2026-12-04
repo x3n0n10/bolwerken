@@ -42,7 +42,7 @@ const WRITABLE: Record<string, (v: unknown, cur: Settings) => unknown> = {
   },
 };
 
-function parsePatch(body: unknown, cur: Settings): { patch: Partial<Settings> } | { error: string } {
+function parsePatch(body: unknown, cur: Settings, enabled: PlatformId[]): { patch: Partial<Settings> } | { error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return { error: 'Ongeldig verzoek' };
   const b = body as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
@@ -53,7 +53,9 @@ function parsePatch(body: unknown, cur: Settings): { patch: Partial<Settings> } 
     if (v === undefined) return { error: `Ongeldige waarde voor ${k}` };
     patch[k] = v;
   }
-  const formats = Object.values((patch.platforms ?? cur.platforms) as Settings['platforms']).map((p) => p.numberFormat);
+  // only enabled platforms number invoices, and only an edit of the formats is checked: a saved clash must not block other settings
+  const platforms = patch.platforms as Settings['platforms'] | undefined;
+  const formats = platforms ? enabled.map((id) => platforms[id].numberFormat) : [];
   if (new Set(formats).size < formats.length) return { error: 'Elk platform heeft een eigen nummerformaat nodig' };
   return { patch: patch as Partial<Settings> };
 }
@@ -68,8 +70,9 @@ const LOGO_TYPES: Record<string, (b: Buffer) => boolean> = {
 const FONT_MAGIC = new Map([['wOF2', 'woff2'], ['OTTO', 'otf'], ['\0\x01\0\0', 'ttf']]);
 const FONTS = BUNDLED_FONTS.map(({ id, label }) => ({ id, label }));
 
-export function settingsRouter({ config, db, renderer, assets }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets'>): Router {
+export function settingsRouter({ config, db, renderer, assets, platforms }: { config: Config; db: Db } & Pick<Services, 'renderer' | 'assets' | 'platforms'>): Router {
   const r = Router();
+  const enabled = PLATFORM_IDS.filter((id) => platforms[id]);
   const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: Object.fromEntries(PLATFORM_IDS.map((id) => [id, numberingState(db, id)])) as Record<PlatformId, ReturnType<typeof numberingState>> });
   // what the 100th order of this year would be numbered
   const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
@@ -89,7 +92,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
 
   r.put('/settings', (req, res) => {
     const cur = getSettings(db);
-    const p = parsePatch(req.body, cur);
+    const p = parsePatch(req.body, cur, enabled);
     if ('error' in p) return bad(res, p.error);
     const ob = (req.body as Record<string, unknown>).ordersBefore;
     const platform = (req.body as Record<string, unknown>).platform as PlatformId;
@@ -144,7 +147,7 @@ export function settingsRouter({ config, db, renderer, assets }: { config: Confi
 
   r.post('/settings/sample-preview', async (req, res) => {
     const cur = getSettings(db);
-    const p = parsePatch(req.body, cur);
+    const p = parsePatch(req.body, cur, enabled);
     if ('error' in p) return bad(res, p.error);
     const settings = { ...cur, ...p.patch };
     const snapshot = sampleSnapshot();

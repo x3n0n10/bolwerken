@@ -5,9 +5,10 @@ import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.ts';
+import type { Platform, Platforms } from '../src/platforms.ts';
 import { AssetCache } from '../src/assets.ts';
 import { loadConfig } from '../src/config.ts';
-import { DEFAULTS, getSettings, openDb } from '../src/db.ts';
+import { DEFAULTS, getSettings, openDb, saveSettings } from '../src/db.ts';
 import { localDate } from '../src/format.ts';
 import { numberingState } from '../src/orderIndex.ts';
 import { markSynced } from '../src/bol/sync.ts';
@@ -20,11 +21,11 @@ after(() => renderer.close());
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
-function setup() {
+function setup(platforms: Platforms = { bol: {} as Platform, woo: {} as Platform }) {
   const db = openDb(':memory:');
   const config = loadConfig({ BOL_CLIENT_ID: 'x', BOL_CLIENT_SECRET: 'x', DATA_DIR: mkdtempSync(join(tmpdir(), 'data-')), INVOICES_DIR: mkdtempSync(join(tmpdir(), 'inv-')) });
   const assets = new AssetCache(db, config.dataDir);
-  const server = createApp({ config, db, api: {} as any, renderer, platforms: {}, snapshots: new SnapshotStore(), assets }).listen(0);
+  const server = createApp({ config, db, renderer, platforms, snapshots: new SnapshotStore(), assets }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const h = { 'sec-fetch-site': 'same-origin' };
   const json = (method: string, path: string, body: unknown) => fetch(base + path, { method, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -125,6 +126,16 @@ test('identical formats are refused', async () => {
   }
   assert.equal(getSettings(t.db).city, '');
   t.close();
+});
+
+test('formats are compared only for enabled platforms, and only when edited', async () => {
+  const t = setup({ bol: {} as Platform });
+  assert.equal((await t.json('PUT', '/api/settings', { platforms: { woo: { numberFormat: '{YYYY}-{NUMBER:4}' } } })).status, 200);
+  t.close();
+  const u = setup();
+  saveSettings(u.db, { platforms: { bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' }, woo: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' } } });
+  assert.equal((await u.json('PUT', '/api/settings', { city: 'Elders' })).status, 200);
+  u.close();
 });
 
 test('woo format is saved and used', async () => {

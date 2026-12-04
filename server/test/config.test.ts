@@ -40,3 +40,22 @@ test('boolean flags: false values ok, typo throws', () => {
   assert.equal(loadConfig({ ...base, CHROMIUM_NO_SANDBOX: '1' }).chromiumNoSandbox, true);
   assert.throws(() => loadConfig({ ...base, CHROMIUM_NO_SANDBOX: 'ture' }), /CHROMIUM_NO_SANDBOX/);
 });
+const woo = { WOO_URL: 'https://shop.example.com', WOO_CONSUMER_KEY: 'ck', WOO_CONSUMER_SECRET: 'cs' };
+test('woo alone is a valid configuration', () => {
+  const c = loadConfig(woo);
+  assert.equal(c.bol, null);
+  assert.deepEqual(c.woo, { url: 'https://shop.example.com', key: 'ck', secret: 'cs' });
+  assert.equal(loadConfig(base).woo, null);
+});
+test('partial woo settings are refused', () => {
+  for (const k of Object.keys(woo)) {
+    const env: Record<string, string> = { ...base, ...woo };
+    delete env[k];
+    assert.throws(() => loadConfig(env), { message: 'Set all of WOO_URL, WOO_CONSUMER_KEY and WOO_CONSUMER_SECRET' });
+  }
+});
+test('woo url must be https', () => {
+  for (const url of ['http://shop.example.com', 'shop.example.com', 'ftp://shop.example.com', 'http://localhost.example.com'])
+    assert.throws(() => loadConfig({ ...woo, WOO_URL: url }), { message: 'WOO_URL must start with https:// (http:// only for localhost)' });
+  assert.equal(loadConfig({ ...woo, WOO_URL: 'http://localhost:8080' }).woo?.url, 'http://localhost:8080');
+});

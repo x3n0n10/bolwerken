@@ -15,7 +15,7 @@ export function ordersRouter({ db, api, snapshots, platforms }: Pick<Services, '
 
   r.get('/requests', async (req, res) => {
     const bol = platforms.bol;
-    if (!bol) { res.status(404).json({ error: 'Niet gevonden' }); return; }
+    if (!bol || !api) { res.status(404).json({ error: 'Niet gevonden' }); return; }
     const refresh = req.query.refresh === '1';
     // a manual refresh also indexes orders placed since the last hourly sync, so new requests are not filtered out
     if (refresh) await bol.index.sync().catch((e) => console.error(`order sync: ${e instanceof Error ? e.message : e}`));

@@ -17,7 +17,7 @@ import type { Renderer } from './render/browser.ts';
 import type { SnapshotStore } from './snapshots.ts';
 
 export type Services = {
-  api: UploadDeps['api']; // bol's: open requests and uploads
+  api?: UploadDeps['api']; // bol's: open requests and uploads; only with bol configured
   renderer: Pick<Renderer, 'renderPdf' | 'rasterize'>; snapshots: SnapshotStore; assets: AssetCache; platforms: Platforms;
 };
 export type AppDeps = { config: Config; db: Db } & Services;
@@ -45,7 +45,8 @@ export function createApp({ config, db, api, renderer, snapshots, assets, platfo
     res.json({ readOnly: config.readOnly, demo: config.bolDemo, tz: config.tz, platforms: enabled });
   });
 
-  app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets }), ordersRouter({ db, api, snapshots, platforms }), invoicesRouter({ config, db, renderer, assets, snapshots, platforms, api }), uploadsRouter({ config, db, api, platforms }));
+  app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets, platforms }), ordersRouter({ db, api, snapshots, platforms }), invoicesRouter({ config, db, renderer, assets, snapshots, platforms, api }));
+  if (api) app.use('/api', uploadsRouter({ config, db, api, platforms }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });
   app.use('/api', apiErrorHandler);
 

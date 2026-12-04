@@ -7,7 +7,8 @@ export interface Customer { company?: string; vatNumber?: string; orderReference
   street: string; postalCode: string; city: string; countryCode: string }
 export interface OrderItem { orderItemId: string; code: string; title: string; unitPrice: Cents;
   totalPrice: Cents; // what the customer paid for all `quantity` units, after discounts
-  quantity: number; quantityShipped: number; quantityCancelled: number; shipDate?: string /* YYYY-MM-DD */ }
+  quantity: number; quantityShipped: number; quantityCancelled: number; shipDate?: string /* YYYY-MM-DD */;
+  image?: { key: string; url: string } /* thumbnail cache key + source, for platforms whose order carries the image */ }
 export interface OrderData { orderId: string; platform: PlatformId; orderDate: string;
   rankedAt: string /* ISO; the numbering rank time (bol: placed time) */; customer: Customer;
   items: OrderItem[];

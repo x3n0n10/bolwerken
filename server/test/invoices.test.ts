@@ -339,3 +339,17 @@ test('requests list ignores an invoice for the same order number on another plat
   assert.equal(reqs[0].invoiceNumber, undefined);
   t.close();
 });
+
+test('woo invoice detail: requested is false and bol is not asked', async () => {
+  const t = setup();
+  t.db.prepare("INSERT INTO invoices (platform, invoice_number, order_number, customer_name, total_incl_vat, issued_at) VALUES ('woo','W2026-0001','1000001','x',1,'x')").run();
+  const real = api.listInvoiceRequests;
+  let asked = 0;
+  api.listInvoiceRequests = async () => { asked++; return real(); };
+  try {
+    const d = await (await fetch(`${t.base}/api/invoices/W2026-0001`)).json();
+    assert.equal(d.platform, 'woo');
+    assert.equal(d.requested, false);
+    assert.equal(asked, 0);
+  } finally { api.listInvoiceRequests = real; t.close(); }
+});
