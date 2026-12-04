@@ -38,7 +38,7 @@ export function VintedForm() {
     <form className="page space-y-4 pt-5" onSubmit={submit}>
       <div className="group space-y-3 p-4">
         <Field label="Bestelnummer Vinted"><input className="field" required inputMode="numeric" autoComplete="off" value={f.orderId} onChange={set('orderId')} /></Field>
-        <Field label="Besteldatum"><input className="field" type="date" required value={f.orderDate} onChange={set('orderDate')} /></Field>
+        <Field label="Besteldatum"><input className="field appearance-none text-left" type="date" required value={f.orderDate} onChange={set('orderDate')} /></Field>
         <Field label="Naam"><input className="field" required autoComplete="off" value={f.name} onChange={set('name')} /></Field>
         <Field label="Straat en huisnummer"><input className="field" required autoComplete="off" value={f.street} onChange={set('street')} /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -52,11 +52,11 @@ export function VintedForm() {
         {lines.map((l, i) => (
           <div key={i} className="space-y-2">
             <Field label={`Omschrijving ${i + 1}`}><input className="field" required value={l.title} onChange={(e) => setLine(i, 'title', e.target.value)} /></Field>
-            <div className="flex items-end gap-3">
-              <Field label="Aantal"><input className="field w-20" required type="number" min={1} step={1} value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></Field>
-              <div className="min-w-0 flex-1"><Field label="Totaalprijs (€)"><input className="field" required inputMode="decimal" placeholder="12,50" value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} /></Field></div>
-              {lines.length > 1 && <button type="button" className="btn-secondary" aria-label={`Artikel ${i + 1} verwijderen`} onClick={() => setLines(lines.filter((_, n) => n !== i))}>Verwijder</button>}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Aantal"><input className="field" required type="number" min={1} step={1} value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></Field>
+              <Field label="Totaalprijs (€)"><input className="field" required inputMode="decimal" placeholder="12,50" value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} /></Field>
             </div>
+            {lines.length > 1 && <button type="button" className="text-sm font-medium text-err" aria-label={`Artikel ${i + 1} verwijderen`} onClick={() => setLines(lines.filter((_, n) => n !== i))}>Verwijder artikel</button>}
           </div>
         ))}
         <button type="button" className="btn-secondary" onClick={() => setLines([...lines, emptyLine()])}>Artikel toevoegen</button>

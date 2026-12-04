@@ -48,7 +48,7 @@
     --card-shadow: none; color-scheme: dark;
   }
   :root[data-theme=light] { color-scheme: light; }
-  html { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  html { scrollbar-gutter: stable; /* no layout shift when the scroll bar comes and goes */ font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
   body { @apply bg-bg text-fg; -webkit-tap-highlight-color: transparent; }
 }
 @layer components {
