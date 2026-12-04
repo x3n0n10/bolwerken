@@ -6,7 +6,7 @@ import { useLoad } from '../useLoad.ts';
 import { invoiceableItems, shipDates, type PlatformId } from '../../../server/src/orders.ts';
 import { usePlatformTheme } from '../platforms.ts';
 import { formatDate, formatEuro } from '../../../server/src/format.ts';
-import { DISCOUNT_LABEL, invoiceTotals, isDiscounted, shownUnitPrice } from '../../../server/src/money.ts';
+import { DISCOUNT_LABEL, invoiceTotals, showsDiscount, shownUnitPrice } from '../../../server/src/money.ts';
 import { Bol } from '../components/Bol.tsx';
 
 export default function Order() {
@@ -64,7 +64,7 @@ export default function Order() {
                   <div className={`break-words ${cancelled ? 'line-through' : ''}`}>{i.title}</div>
                   <div className="text-sm text-muted">{labels.code} {i.code}</div>
                   <div className="text-sm text-muted">
-                    {i.quantity} × {formatEuro(shownUnitPrice(i))}{isDiscounted(i) && ` ${DISCOUNT_LABEL}`}
+                    {i.quantity} × {formatEuro(shownUnitPrice(i))}{showsDiscount(i) && ` ${DISCOUNT_LABEL}`}
                     {cancelled ? ` · ${gone}` : <>{i.quantityCancelled > 0 && ` · ${i.quantityCancelled} ${gone}`}{i.quantityShipped < i.quantity && ` · ${i.quantityShipped} van ${i.quantity} ${done}`}</>}
                   </div>
                 </div>

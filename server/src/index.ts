@@ -13,6 +13,7 @@ import { SnapshotStore } from './snapshots.ts';
 import { resumePolling } from './uploads.ts';
 import { WooApi } from './woo/api.ts';
 import { WooClient } from './woo/client.ts';
+import { createVintedPlatform } from './vinted/platform.ts';
 import { createWooPlatform } from './woo/platform.ts';
 
 process.umask(0o077); // db, -wal and -shm files get 0600
@@ -35,6 +36,7 @@ if (config.woo) {
   platforms.woo = woo;
   indexes.push(woo.index);
 }
+if (config.vinted) platforms.vinted = createVintedPlatform({ db });
 for (const i of indexes) i.start();
 const server = createApp({ config, db, api, renderer, snapshots: new SnapshotStore(), assets: new AssetCache(db, config.dataDir), platforms })
   .listen(config.port, () => console.log(`listening on ${config.port}`));

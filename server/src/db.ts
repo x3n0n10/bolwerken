@@ -34,8 +34,9 @@ export const DEFAULTS: Settings = {
   headerText: '', thankYouText: 'Hartelijk dank voor uw aankoop.',
   closingText: 'Met vriendelijke groet,', signatureName: '', footerText: '',
   platforms: {
-    bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' },
+    bol: { numberFormat: 'B{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via bol.com' },
     woo: { numberFormat: 'W{YYYY}-{NUMBER:4}', paymentLine: 'Betaald via {METHOD}' },
+    vinted: { numberFormat: 'V{YYYY}-{MM}{DD}{NUMBER:3}', paymentLine: 'Betaald via Vinted' },
   },
 };
 
@@ -66,6 +67,7 @@ CREATE TABLE IF NOT EXISTS year_offsets (platform TEXT NOT NULL, year INTEGER NO
   PRIMARY KEY(platform, year));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vinted_orders (order_id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
 `;
 
 export function openDb(path: string): Db {

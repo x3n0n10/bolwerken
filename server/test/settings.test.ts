@@ -135,7 +135,7 @@ test('formats are compared only for enabled platforms, and only when edited', as
   assert.equal((await t.json('PUT', '/api/settings', { platforms: { woo: { numberFormat: '{YYYY}-{NUMBER:4}' } } })).status, 200);
   t.close();
   const u = setup();
-  saveSettings(u.db, { platforms: { bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' }, woo: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' } } });
+  saveSettings(u.db, { platforms: { bol: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' }, woo: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' }, vinted: { numberFormat: '{YYYY}-{NUMBER:4}', paymentLine: '' } } });
   assert.equal((await u.json('PUT', '/api/settings', { city: 'Elders' })).status, 200);
   u.close();
 });

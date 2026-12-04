@@ -6,21 +6,19 @@ import type { PlatformId } from '../../../server/src/orders.ts';
 import { formatDate } from '../../../server/src/format.ts';
 import type { Settings, TEXT_KEYS } from '../../../server/src/db.ts';
 import { Bol } from '../components/Bol.tsx';
+import { Field } from '../components/Field.tsx';
 import { readTheme, saveTheme, syncThemeColor, THEMES } from '../appearance.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { PLATFORMS } from '../platforms.ts';
 const PdfView = lazy(() => import('../components/PdfView.tsx'));
 
-const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) => (
-  <label className="block space-y-1"><span className="font-medium">{label}</span>{children}{hint && <span className="block text-sm text-muted"><Bol>{hint}</Bol></span>}</label>
-);
 // Applies at once and is saved on this device only; not part of the invoice settings.
 function Appearance() {
   const [theme, setTheme] = useState(readTheme);
   return (
     <Section title="Weergave">
       <Segmented label="Weergave" options={THEMES} value={theme} onChange={(t) => { saveTheme(t); syncThemeColor(false); setTheme(t); }}
-        track="bg-bg text-muted" selected="bg-tint text-on-tint" />
+        track="bg-bg text-muted" thumb="bg-tint" selected="text-on-tint" />
     </Section>
   );
 }

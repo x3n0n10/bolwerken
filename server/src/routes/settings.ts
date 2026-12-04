@@ -74,8 +74,8 @@ export function settingsRouter({ config, db, renderer, assets, platforms }: { co
   const r = Router();
   const enabled = PLATFORM_IDS.filter((id) => platforms[id]);
   const view = () => ({ settings: getSettings(db), fonts: FONTS, numbering: Object.fromEntries(PLATFORM_IDS.map((id) => [id, numberingState(db, id)])) as Record<PlatformId, ReturnType<typeof numberingState>> });
-  // what the 100th order of this year would be numbered
-  const example = (format: string) => formatInvoiceNumber(format, 100, Number(localDate(new Date().toISOString(), config.tz).slice(0, 4)));
+  // what the 100th order of today would be numbered
+  const example = (format: string) => formatInvoiceNumber(format, 100, localDate(new Date().toISOString(), config.tz));
   const bad = (res: express.Response, error: string) => { res.status(400).json({ error }); };
   const raw = (limit: number) => express.raw({ type: () => true, limit });
   const bodyOf = (req: express.Request) => Buffer.isBuffer(req.body) && req.body.length ? req.body : null;

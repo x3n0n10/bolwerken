@@ -1,5 +1,6 @@
 export type Config = {
   bol: { clientId: string; clientSecret: string } | null;
+  vinted: boolean;
   woo: { url: string; key: string; secret: string } | null;
   readOnly: boolean;
   bolDemo: boolean;
@@ -36,10 +37,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const u = woo ? URL.parse(woo.url) : null;
   if (woo && !(u?.protocol === 'https:' || (u?.protocol === 'http:' && u.hostname === 'localhost')))
     throw new Error('WOO_URL must start with https:// (http:// only for localhost)');
-  if (!bol && !woo) throw new Error('Configure at least one platform (BOL_CLIENT_ID/BOL_CLIENT_SECRET or WOO_URL/WOO_CONSUMER_KEY/WOO_CONSUMER_SECRET)');
+  const vinted = flag(env, 'VINTED_ENABLED');
+  if (!bol && !woo && !vinted) throw new Error('Configure at least one platform (BOL_CLIENT_ID/BOL_CLIENT_SECRET or WOO_URL/WOO_CONSUMER_KEY/WOO_CONSUMER_SECRET)');
   return {
     bol,
     woo,
+    vinted,
     readOnly: flag(env, 'READ_ONLY'),
     bolDemo: flag(env, 'BOL_DEMO'),
     platformDebug: flag(env, 'PLATFORM_DEBUG') || flag(env, 'BOL_DEBUG'), // BOL_DEBUG: the old name

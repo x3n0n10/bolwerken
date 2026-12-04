@@ -11,6 +11,7 @@ import type { Platforms } from './platforms.ts';
 import { invoicesRouter } from './routes/invoices.ts';
 import { ordersRouter } from './routes/orders.ts';
 import { settingsRouter } from './routes/settings.ts';
+import { vintedRouter } from './routes/vinted.ts';
 import { uploadsRouter } from './routes/uploads.ts';
 import type { UploadDeps } from './uploads.ts';
 import type { Renderer } from './render/browser.ts';
@@ -46,6 +47,7 @@ export function createApp({ config, db, api, renderer, snapshots, assets, platfo
   });
 
   app.use('/api', express.json({ limit: '64kb' }), settingsRouter({ config, db, renderer, assets, platforms }), ordersRouter({ db, api, snapshots, platforms }), invoicesRouter({ config, db, renderer, assets, snapshots, platforms, api }));
+  if (platforms.vinted) app.use('/api', vintedRouter({ db, tz: config.tz }));
   if (api) app.use('/api', uploadsRouter({ config, db, api, platforms }));
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Niet gevonden' }); });
   app.use('/api', apiErrorHandler);

@@ -26,6 +26,8 @@ export function shownUnitPrice(i: Item): Cents {
 }
 
 export const DISCOUNT_LABEL = 'incl. korting';
+// The label only for a real discount: a unit price rounded from the total (Woo) differs from it by at most quantity/2 cents.
+export const showsDiscount = (i: Item): boolean => Math.abs(i.totalPrice - i.unitPrice * i.quantity) * 2 > i.quantity;
 
 export const isOutsideVat = (c: { outsideVat?: true }): boolean => !!c.outsideVat;
 
@@ -36,4 +38,10 @@ export function invoiceTotals(items: Item[], charges: { amount: Cents; outsideVa
   const base = computeTotals([...items.map((i) => shippedLineTotal(i)), ...charges.filter((c) => !isOutsideVat(c)).map((c) => c.amount)].map((unitPrice) => ({ quantity: 1, unitPrice })));
   const outside = charges.filter(isOutsideVat).reduce((s, c) => s + c.amount, 0);
   return { subtotal: base.subtotal, vat: base.vat, total: base.total + outside };
+}
+
+// Typed euro amount ('12,50' or '12.50') to cents; null when it is not a plain non-negative amount.
+export function parseEuro(input: string): Cents | null {
+  const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(input.trim());
+  return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
 }

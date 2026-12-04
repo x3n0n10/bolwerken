@@ -65,3 +65,8 @@ test('PLATFORM_DEBUG or its old alias BOL_DEBUG turns on request logging', () =>
   assert.equal(loadConfig({ ...base, PLATFORM_DEBUG: '0', BOL_DEBUG: '0' }).platformDebug, false);
   assert.throws(() => loadConfig({ ...base, PLATFORM_DEBUG: 'maybe' }), /PLATFORM_DEBUG/);
 });
+test('VINTED_ENABLED alone is a valid platform setup', () => {
+  assert.equal(loadConfig({ VINTED_ENABLED: 'true' }).vinted, true);
+  assert.equal(loadConfig(base).vinted, false);
+  assert.throws(() => loadConfig({ VINTED_ENABLED: 'false' }), /at least one platform/);
+});

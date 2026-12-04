@@ -8,6 +8,7 @@ export interface Platform {
   getOrder(orderId: string): Promise<OrderData>;
   thumbnails(order: OrderData): Promise<Record<string, string>>; // by orderItemId
   index: Pick<OrderSync, 'sync'>; // run before numbering
+  numberOnConfirm?: true; // no index to rank in: the number is given at confirm, per day, in confirm order
   uploads: boolean; // open-requests list + upload to the platform
 }
 export type Platforms = Partial<Record<PlatformId, Platform>>;
