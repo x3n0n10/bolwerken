@@ -26,10 +26,9 @@ same history as bol and Woo invoices.
   - Vinted order number (digits) and order date
   - buyer name, street + house number, postal code, city, country (default NL)
   - one or more lines: title, quantity, price incl. VAT per line total
-  - shipping cost incl. VAT (optional, may be 0)
-  - payment method (optional, fills `{METHOD}` like Woo)
-- VAT fixed at 21%, as with Woo. Shipping is a charge outside the VAT base,
-  same as Woo's shipping.
+- No shipping and no payment method: Vinted handles both (user decision,
+  2026-12-04), so they are not on the invoice.
+- VAT fixed at 21%, as with Woo.
 - Invoice number from the order date plus a per-day sequence. Default format
   `V{YYYY}-{MM}{DD}{NUMBER:3}`: the first order of 2026-12-02 is
   `V2026-1202001`, the second `V2026-1202002`. Editable in settings like the

@@ -14,7 +14,7 @@ const emptyLine = (): Line => ({ title: '', quantity: '1', price: '' });
 export function VintedForm() {
   const nav = useNavigate();
   const tz = useTz();
-  const [f, setF] = useState(() => ({ orderId: '', orderDate: localDate(new Date().toISOString(), tz), name: '', street: '', postalCode: '', city: '', countryCode: 'NL', shipping: '', paymentMethod: '' }));
+  const [f, setF] = useState(() => ({ orderId: '', orderDate: localDate(new Date().toISOString(), tz), name: '', street: '', postalCode: '', city: '', countryCode: 'NL' }));
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,12 +24,11 @@ export function VintedForm() {
   async function submit(e: { preventDefault(): void }) {
     e.preventDefault();
     const items = lines.map((l) => ({ title: l.title, quantity: Number(l.quantity), totalPrice: parseEuro(l.price) }));
-    const shipping = f.shipping.trim() ? parseEuro(f.shipping) : 0;
-    if (items.some((i) => i.totalPrice === null) || shipping === null) { setError('Vul prijzen in als bedrag, bijvoorbeeld 12,50'); return; }
+    if (items.some((i) => i.totalPrice === null)) { setError('Vul prijzen in als bedrag, bijvoorbeeld 12,50'); return; }
     setError(''); setBusy(true);
     try {
       const { orderId } = await postVintedOrder({ orderId: f.orderId, orderDate: f.orderDate, customer: { name: f.name, street: f.street, postalCode: f.postalCode, city: f.city, countryCode: f.countryCode.trim().toUpperCase() },
-        items: items as { title: string; quantity: number; totalPrice: number }[], shipping, paymentMethod: f.paymentMethod });
+        items: items as { title: string; quantity: number; totalPrice: number }[] });
       nav(orderPath('vinted', orderId), { viewTransition: true });
     } catch (err) { setError(errorText(err)); setBusy(false); }
   }
@@ -60,10 +59,6 @@ export function VintedForm() {
           </div>
         ))}
         <button type="button" className="btn-secondary" onClick={() => setLines([...lines, emptyLine()])}>Artikel toevoegen</button>
-      </div>
-      <div className="group space-y-3 p-4">
-        <Field label="Verzendkosten (€)"><input className="field" inputMode="decimal" placeholder="0,00" value={f.shipping} onChange={set('shipping')} /></Field>
-        <Field label="Betaalmethode (optioneel)"><input className="field" value={f.paymentMethod} onChange={set('paymentMethod')} /></Field>
       </div>
       {error && <p role="alert" className="text-err">{error}</p>}
       <button className="btn-primary w-full" disabled={busy}>Naar voorbeeld</button>

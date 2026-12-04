@@ -4,16 +4,15 @@ import { localDate } from '../format.ts';
 import type { OrderData } from '../orders.ts';
 import { VINTED_ORDER_ID_RE } from '../vinted/platform.ts';
 
-export type VintedForm = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; totalPrice: number }[];
-  shipping: number; paymentMethod?: string };
+export type VintedForm = { orderId: string; orderDate: string; customer: OrderData['customer']; items: { title: string; quantity: number; totalPrice: number }[] };
 
 class Invalid extends Error {}
 const str = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !v.trim() || v.length > 200) throw new Invalid(`${what} ontbreekt of is ongeldig`);
   return v.trim();
 };
-const cents = (v: unknown, what: string, min: number): number => {
-  if (!Number.isSafeInteger(v) || (v as number) < min || (v as number) > 1e9) throw new Invalid(`${what} is ongeldig`);
+const cents = (v: unknown, what: string): number => {
+  if (!Number.isSafeInteger(v) || (v as number) < 0 || (v as number) > 1e9) throw new Invalid(`${what} is ongeldig`);
   return v as number;
 };
 
@@ -32,19 +31,16 @@ function parse(body: any, today: string): VintedForm { // eslint-disable-line @t
   const items = body.items.map((i: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const quantity = i?.quantity;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw new Invalid('Aantal is ongeldig');
-    return { title: str(i.title, 'Omschrijving'), quantity, totalPrice: cents(i.totalPrice, 'Prijs', 0) };
+    return { title: str(i.title, 'Omschrijving'), quantity, totalPrice: cents(i.totalPrice, 'Prijs') };
   });
-  const pm = body.paymentMethod;
-  return { orderId, orderDate, customer, items, shipping: cents(body.shipping ?? 0, 'Verzendkosten', 0),
-    ...(typeof pm === 'string' && pm.trim() ? { paymentMethod: pm.trim().slice(0, 100) } : {}) };
+  return { orderId, orderDate, customer, items };
 }
 
 const toOrder = (f: VintedForm): OrderData => ({
   orderId: f.orderId, platform: 'vinted', orderDate: `${f.orderDate}T12:00:00Z`, rankedAt: `${f.orderDate}T12:00:00Z`, customer: f.customer,
   items: f.items.map((i, n) => ({ orderItemId: String(n), code: '', title: i.title, unitPrice: Math.round(i.totalPrice / i.quantity), totalPrice: i.totalPrice,
     quantity: i.quantity, quantityShipped: i.quantity, quantityCancelled: 0, shipDate: f.orderDate })),
-  paymentMethod: f.paymentMethod,
-  charges: f.shipping > 0 ? [{ label: 'Verzendkosten', amount: f.shipping, outsideVat: true }] : [],
+  charges: [], // shipping and payment are Vinted's, not on our invoice
   shipmentIds: [],
 });
 
