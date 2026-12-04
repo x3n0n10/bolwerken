@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb, type Db } from '../src/db.ts';
 import {
-  addDays, upsertOrders, numberingState as ns, setOffset as so, orderSequence as seq, setCoverageStart, getMeta,
+  addDays, upsertOrders, numberingState as ns, setOffset as so, orderSequence as seq, sequenceAt, setCoverageStart, getMeta,
   IndexNotReadyError, OrderTooOldError, OffsetMissingError, OrderNotIndexedError,
 } from '../src/orderIndex.ts';
 import { daysToSync, markSynced, processableOrders } from '../src/bol/sync.ts';
@@ -53,7 +53,7 @@ test('year boundary uses local day', () => {
   markSynced(db, '2027-03-31');
   up(db, ['A', '2026-12-31T23:30:00Z']);
   markSynced(db, '2027-03-31');
-  assert.deepEqual(orderSequence(db, 'A'), { year: 2027, sequence: 1 });
+  assert.deepEqual(orderSequence(db, 'A'), { day: '2027-01-01', sequence: 1 });
 });
 
 test('placed_at normalised to UTC', () => {
@@ -69,9 +69,9 @@ test('sequence = offset + rank', () => {
   markSynced(db, '2026-11-30');
   setOffset(db, 2026, 87);
   up(db, ['z', '2026-09-05T10:00:00Z'], ['b', '2026-10-01T10:00:00Z'], ['a', '2026-10-01T10:00:00Z']);
-  assert.deepEqual(orderSequence(db, 'z'), { year: 2026, sequence: 88 });
-  assert.deepEqual(orderSequence(db, 'a'), { year: 2026, sequence: 89 });
-  assert.deepEqual(orderSequence(db, 'b'), { year: 2026, sequence: 90 });
+  assert.deepEqual(orderSequence(db, 'z'), { day: '2026-09-05', sequence: 88 });
+  assert.deepEqual(orderSequence(db, 'a'), { day: '2026-10-01', sequence: 89 });
+  assert.deepEqual(orderSequence(db, 'b'), { day: '2026-10-01', sequence: 90 });
 });
 
 test('refusals', () => {
@@ -87,7 +87,7 @@ test('refusals', () => {
   markSynced(db2, '2027-03-31');
   assert.deepEqual(numberingState(db2), { coverageStart: '2027-01-01', offsetYear: null, offset: null });
   up(db2, ['F', '2027-02-10T10:00:00Z']);
-  assert.deepEqual(orderSequence(db2, 'F'), { year: 2027, sequence: 1 });
+  assert.deepEqual(orderSequence(db2, 'F'), { day: '2027-02-10', sequence: 1 });
 });
 
 test('last sync exactly 90 days back: coverage restarts, that year offset cleared', () => {
@@ -144,9 +144,9 @@ test('platforms are counted separately', () => {
   setCoverageStart(db, 'woo', '2027-01-01');
   up(db, ['B1', '2027-02-01T08:00:00Z'], ['B2', '2027-02-01T09:00:00Z']);
   upP(db, 'woo', ['W1', '2027-02-01T10:00:00Z'], ['B1', '2027-02-01T11:00:00Z']);
-  assert.deepEqual(seq(db, 'woo', 'W1'), { year: 2027, sequence: 1 });
-  assert.deepEqual(seq(db, 'woo', 'B1'), { year: 2027, sequence: 2 }); // same id on another platform is its own order
-  assert.deepEqual(orderSequence(db, 'B2'), { year: 2027, sequence: 2 });
+  assert.deepEqual(seq(db, 'woo', 'W1'), { day: '2027-02-01', sequence: 1 });
+  assert.deepEqual(seq(db, 'woo', 'B1'), { day: '2027-02-01', sequence: 2 }); // same id on another platform is its own order
+  assert.deepEqual(orderSequence(db, 'B2'), { day: '2027-02-01', sequence: 2 });
   assert.throws(() => seq(db, 'woo', 'B2'), OrderNotIndexedError);
 });
 
@@ -157,4 +157,17 @@ test('setCoverageStart only sets once; meta is per platform', () => {
   assert.equal(getMeta(db, 'woo', 'coverage_start'), '2027-01-01');
   assert.equal(getMeta(db, 'bol', 'coverage_start'), null);
   assert.throws(() => orderSequence(db, 'X'), IndexNotReadyError);
+});
+
+test('per-day sequence restarts each day; sequenceAt counts an unindexed order', () => {
+  const db = openDb(':memory:');
+  markSynced(db, '2026-12-03');
+  setOffset(db, 2026, 50);
+  up(db, ['a', '2026-12-02T08:00:00Z'], ['b', '2026-12-02T09:00:00Z'], ['c', '2026-12-02T10:00:00Z'], ['d', '2026-12-03T08:00:00Z']);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((o) => seq(db, 'bol', o, true).sequence), [1, 2, 3, 1]); // offset ignored
+  assert.deepEqual(seq(db, 'bol', 'd', true), { day: '2026-12-03', sequence: 1 });
+  const at = { orderId: 'new', rankedAt: '2026-12-02T12:00:00.000Z', day: '2026-12-02' };
+  assert.deepEqual(sequenceAt(db, 'bol', at, true), { day: '2026-12-02', sequence: 4 });
+  assert.equal(sequenceAt(db, 'bol', at, false).sequence, 50 + 4);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((o) => seq(db, 'bol', o).sequence), [51, 52, 53, 54]);
 });

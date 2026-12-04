@@ -7,7 +7,7 @@ import { invoiceableItems, type PlatformId, type Snapshot } from './orders.ts';
 import type { Config } from './config.ts';
 import { findInvoiceByOrder, getSettings, transaction, type Db, type Settings } from './db.ts';
 import { invoiceTotals } from './money.ts';
-import { fileStem, formatInvoiceNumber } from './numbering.ts';
+import { countsPerDay, fileStem, formatInvoiceNumber } from './numbering.ts';
 import { orderSequence, upsertOrders } from './orderIndex.ts';
 import { platformOf, type Platform } from './platforms.ts';
 import { renderInvoiceHtml } from './render/template.ts';
@@ -61,8 +61,8 @@ export function renderPdf(deps: Pick<InvoiceDeps, 'config' | 'renderer' | 'asset
 async function invoiceNumberFor(deps: InvoiceDeps, snap: Snapshot, format: string): Promise<string> {
   await platformOf(deps.platforms, snap.platform).index.sync();
   upsertOrders(deps.db, snap.platform, [{ orderId: snap.orderId, rankedAt: snap.rankedAt }], deps.config.tz);
-  const { year, sequence } = orderSequence(deps.db, snap.platform, snap.orderId);
-  return formatInvoiceNumber(format, sequence, `${year}-01-01`); // shortcut: Jan 1 until Task 2 returns the order day
+  const { day, sequence } = orderSequence(deps.db, snap.platform, snap.orderId, countsPerDay(format));
+  return formatInvoiceNumber(format, sequence, day);
 }
 
 export async function previewPdf(deps: InvoiceDeps, snapshotId: string, now = new Date()): Promise<{ pdf: Buffer; invoiceNumber: string }> {

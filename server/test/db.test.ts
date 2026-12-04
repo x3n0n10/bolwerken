@@ -158,8 +158,8 @@ test('upgrades a database from before platforms', () => {
   const inv = findInvoiceByOrder(db, 'bol', '1000001');
   assert.deepEqual([inv?.id, inv?.platform, inv?.invoice_number], [7, 'bol', '2026-0001']);
   assert.deepEqual(listInvoices(db).map((i) => i.uploadStatus), ['success']);
-  assert.deepEqual(orderSequence(db, 'bol', '1000001'), { year: 2026, sequence: 100 });
-  assert.deepEqual(orderSequence(db, 'bol', '1000002'), { year: 2026, sequence: 101 });
+  assert.deepEqual(orderSequence(db, 'bol', '1000001'), { day: '2026-10-01', sequence: 100 });
+  assert.deepEqual(orderSequence(db, 'bol', '1000002'), { day: '2026-10-01', sequence: 101 });
   assert.equal(getMeta(db, 'bol', 'coverage_start'), '2026-09-02');
   assert.equal(getMeta(db, 'bol', 'last_synced_day'), '2026-11-30');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
